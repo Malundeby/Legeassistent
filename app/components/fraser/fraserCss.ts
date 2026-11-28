@@ -56,11 +56,11 @@ export const FRASER_CSS = `
 .fk-hint a{color:var(--fk-acc)}
 .fk-toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--fk-head);color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;z-index:5}
 .fk-toast.show{opacity:1}
-.fk-mini-wrap{align-items:center;justify-content:center;background:var(--fk-bg)}
-.fk-round{width:min(76px,calc(100vmin - 12px));height:min(76px,calc(100vmin - 12px));border-radius:50%;border:0;cursor:pointer;background:var(--fk-acc);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 4px 12px rgba(0,0,0,.18);font-size:20px;line-height:1;transition:transform .12s}
-.fk-round small{font-size:10.5px;font-weight:700;letter-spacing:.02em}
-.fk-round:hover{transform:scale(1.05)}
-.fk-round:focus-visible{outline:3px solid var(--fk-accbg);outline-offset:2px}
+.fk-mini-wrap{width:100%;background:var(--fk-bg)}
+.fk .fk-bar{flex:1;display:flex;align-items:center;gap:8px;width:100%;height:100%;min-height:28px;padding:0 12px;border:0;cursor:pointer;background:var(--fk-acc);color:#fff;font-size:13px;font-weight:700;line-height:1;text-align:left}
+.fk-bar-open{margin-left:auto;opacity:.8;font-size:12px}
+.fk .fk-bar:hover{filter:brightness(1.08)}
+.fk .fk-bar:focus-visible{outline:3px solid var(--fk-accbg);outline-offset:-3px}
 .fk-titlebar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;width:100%;height:26px;padding:0 10px;border:0;border-bottom:1px solid var(--fk-bd);background:var(--fk-bg2);color:var(--fk-muted);font-size:12px;font-weight:700;cursor:pointer;text-align:left}
 .fk-titlebar:hover{background:var(--fk-bg3);color:var(--fk-head)}
 .fk-form{flex:1;padding:12px;display:flex;flex-direction:column;gap:6px;overflow:auto}

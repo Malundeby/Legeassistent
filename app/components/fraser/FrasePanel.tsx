@@ -457,9 +457,10 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   if (collapsed) {
     return (
       <div className="fk fk-mini-wrap" ref={rootRef}>
-        <button className="fk-round" onClick={onExpand} title="Åpne frasekatalogen" aria-label="Åpne frasekatalogen">
+        <button className="fk-bar" onClick={onExpand} title="Åpne frasekatalogen" aria-label="Åpne frasekatalogen">
           <span aria-hidden="true">☰</span>
-          <small>Fraser</small>
+          <span>Fraser</span>
+          <span className="fk-bar-open" aria-hidden="true">▴</span>
         </button>
       </div>
     );
@@ -468,7 +469,7 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   return (
     <div className="fk" ref={rootRef}>
       {mode === "pip" && (
-        <button type="button" className="fk-titlebar" onClick={onCollapse} title="Minimer til en liten runding (Esc)">
+        <button type="button" className="fk-titlebar" onClick={onCollapse} title="Minimer til en flat strek (Esc)">
           <span>Fraser</span>
           <span aria-hidden="true">▁</span>
         </button>

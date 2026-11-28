@@ -25,8 +25,8 @@ function syncTheme(target: Document) {
 }
 
 /** Chrome keeps floating windows above a minimum size; it shrinks as far as it allows. */
-const COLLAPSED_SIZE = { width: 110, height: 110 };
-/** The floating window turns into a small circle after this long without use. */
+const COLLAPSED_SIZE = { width: 220, height: 40 };
+/** The floating window turns into a flat bar after this long without use. */
 const IDLE_MS = 10_000;
 const DEFAULT_SIZE = { width: 420, height: 580 };
 
@@ -121,7 +121,7 @@ export default function Frasekatalog() {
     }
   }, [pip]);
 
-  // Shrink to the circle after IDLE_MS without use. Not while the pointer is over the
+  // Shrink to the flat bar after IDLE_MS without use. Not while the pointer is over the
   // window (someone reading) or while a suggestion form is open (nothing gets lost
   // either way, the panel keeps its state when collapsed).
   useEffect(() => {
