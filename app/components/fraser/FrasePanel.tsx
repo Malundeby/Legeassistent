@@ -38,6 +38,10 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   const { index, isAdmin, userId, favorites, userPhrases } = store;
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  // Popped back up: ready to search straight away.
+  useEffect(() => {
+    if (!collapsed && mode === "pip") searchRef.current?.focus();
+  }, [collapsed, mode]);
   const [width, setWidth] = useState(800);
   const [path, setPath] = useState<string[]>([]);
   const [q, setQ] = useState("");
@@ -456,7 +460,15 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
 
   if (collapsed) {
     return (
-      <div className="fk fk-mini-wrap" ref={rootRef}>
+      <div
+        className="fk fk-mini-wrap"
+        ref={rootRef}
+        onClick={(e) => {
+          // If the window could not shrink by itself, a click on the empty area shrinks it.
+          if (!(e.target as HTMLElement).closest(".fk-bar")) onCollapse?.();
+        }}
+      >
+        <p className="fk-mini-hint">Trykk her for å krympe vinduet</p>
         <button className="fk-bar" onClick={onExpand} title="Åpne frasekatalogen" aria-label="Åpne frasekatalogen">
           <span aria-hidden="true">☰</span>
           <span>Fraser</span>
