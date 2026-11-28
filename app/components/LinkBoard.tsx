@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./LinkBoard.css";
 import {
   BUILTIN_FEEDS,
+  FEED_GROUPS,
+  filterWords,
+  matchesFilter,
   DEFAULT_TITLES,
   MAX_COLUMNS,
   WIDGET_COLORS,
@@ -805,6 +808,13 @@ async function loadFeed(url: string, force = false): Promise<{ feed?: Feed; erro
 const feedName = (url: string, feed?: Feed) =>
   BUILTIN_FEEDS.find((f) => f.url === url)?.name ?? feed?.title ?? linkHost(url) ?? url;
 
+/** A stable colour per source, for the small label in a combined list. */
+function sourceHue(name: string): number {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
+}
+
 function ago(iso?: string): string {
   if (!iso) return "";
   const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -852,12 +862,18 @@ function RssBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; se
     const own = feeds.filter((f) => !BUILTIN_FEEDS.some((b) => b.url === f));
     return (
       <div className="lb-edit">
-        <p className="lb-edit-label">Kilder</p>
-        {BUILTIN_FEEDS.map((f) => (
-          <label key={f.id} className="lb-check">
-            <input type="checkbox" checked={feeds.includes(f.url)} onChange={() => toggle(f.url)} /> {f.name}
-          </label>
+        {FEED_GROUPS.map((g) => (
+          <div key={g} className="lb-feed-group">
+            <p className="lb-edit-label">{g}</p>
+            {BUILTIN_FEEDS.filter((f) => f.group === g).map((f) => (
+              <label key={f.id} className="lb-check">
+                <input type="checkbox" checked={feeds.includes(f.url)} onChange={() => toggle(f.url)} /> {f.name}
+                {f.note && <small className="lb-feed-note">{f.note}</small>}
+              </label>
+            ))}
+          </div>
         ))}
+        {own.length > 0 && <p className="lb-edit-label">Egne</p>}
         {own.map((u) => (
           <label key={u} className="lb-check">
             <input type="checkbox" checked onChange={() => toggle(u)} /> <span className="lb-url">{u}</span>
@@ -872,7 +888,7 @@ function RssBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; se
               setCustomErr("Skriv en https-adresse til en RSS- eller Atom-strøm.");
               return;
             }
-            if (!feeds.includes(u)) setTab((t) => ({ ...t, feeds: [...(t.feeds ?? []), u].slice(0, 8) }));
+            if (!feeds.includes(u)) setTab((t) => ({ ...t, feeds: [...(t.feeds ?? []), u].slice(0, 16) }));
             setCustom("");
             setCustomErr("");
           }}
@@ -881,23 +897,45 @@ function RssBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; se
           <button type="submit" className="lb-btn primary">Legg til</button>
         </form>
         {customErr && <p className="lb-error">{customErr}</p>}
+        <label className="lb-edit-label lb-filter-label" htmlFor={`f-${tab.id}`}>
+          Filter
+        </label>
+        <input
+          id={`f-${tab.id}`}
+          className="lb-filter-input"
+          value={tab.filter ?? ""}
+          maxLength={200}
+          onChange={(e) => {
+            const v = e.target.value;
+            setTab((t) => ({ ...t, filter: v }));
+          }}
+          placeholder="F.eks. primary care, guideline, hypertensjon"
+        />
+        <p className="lb-hint">Skill ord med komma. Bare saker der et av ordene står i tittelen eller ingressen vises. Tomt viser alt.</p>
       </div>
     );
   }
 
   if (feeds.length === 0) return <p className="lb-empty">Ingen kilder valgt. Trykk ✎ for å velge.</p>;
-  const shown = showAll ? state.items.slice(0, 40) : state.items.slice(0, 8);
+  const words = filterWords(tab.filter);
+  const matching = words.length ? state.items.filter((i) => matchesFilter(words, `${i.title} ${i.summary ?? ""}`)) : state.items;
+  const shown = showAll ? matching.slice(0, 40) : matching.slice(0, 8);
   return (
     <div className="lb-rss">
       {state.loading && state.items.length === 0 && <p className="lb-empty">Henter nyheter …</p>}
+      {words.length > 0 && !state.loading && (
+        <p className="lb-filter-note">
+          {matching.length} av {state.items.length} saker passer filteret «{words.join(", ")}»
+        </p>
+      )}
       <ul className="lb-news">
         {shown.map((i) => (
           <li key={i.link}>
-            <a href={i.link} target="_blank" rel="noopener noreferrer">
+            <a href={i.link} target="_blank" rel="noopener noreferrer" title={i.summary}>
               {i.title}
             </a>
             <small>
-              {feeds.length > 1 ? `${i.source} · ` : ""}
+              {feeds.length > 1 && <span className="lb-src" style={{ ["--src-h" as string]: String(sourceHue(i.source)) }}>{i.source}</span>}
               {ago(i.date)}
             </small>
           </li>
@@ -907,9 +945,9 @@ function RssBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; se
         <p key={e} className="lb-error small">{e}</p>
       ))}
       <div className="lb-rss-foot">
-        {state.items.length > 8 && (
+        {matching.length > 8 && (
           <button type="button" className="lb-link-btn" onClick={() => setShowAll((s) => !s)}>
-            {showAll ? "Vis færre" : `Vis flere (${Math.min(40, state.items.length) - 8})`}
+            {showAll ? "Vis færre" : `Vis flere (${Math.min(40, matching.length) - 8})`}
           </button>
         )}
         <button type="button" className="lb-link-btn" onClick={() => refresh(true)} disabled={state.loading}>

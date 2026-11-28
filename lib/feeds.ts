@@ -9,6 +9,8 @@ export interface FeedItem {
   link: string;
   /** ISO date, when known. */
   date?: string;
+  /** Start of the description, plain text; used by the news filter. */
+  summary?: string;
 }
 
 export interface Feed {
@@ -74,8 +76,10 @@ export function parseFeed(xml: string, base?: string): Feed {
     } else {
       link = httpLink(plainText(tag(b, "link") ?? ""), base) ?? httpLink(plainText(tag(b, "guid") ?? ""), base);
     }
-    if (!t || !link) continue;
-    items.push({ title: t, link, date: isoDate(tag(b, "pubDate") ?? tag(b, "dc:date") ?? tag(b, "updated") ?? tag(b, "published")) });
+    if (!t || !link || (blocks.length > 1 && t.length < 20 && title.toLowerCase().startsWith(t.toLowerCase()))) continue;
+    const date = isoDate(tag(b, "pubDate") ?? tag(b, "dc:date") ?? tag(b, "updated") ?? tag(b, "published"));
+    const desc = plainText(plainText(tag(b, "description") ?? tag(b, "summary") ?? tag(b, "content:encoded") ?? tag(b, "content") ?? "")).slice(0, 400);
+    items.push(desc ? { title: t, link, date, summary: desc } : { title: t, link, date });
     if (items.length >= MAX_ITEMS) break;
   }
   return { title, items };

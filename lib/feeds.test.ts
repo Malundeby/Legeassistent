@@ -30,3 +30,12 @@ describe("feeds", () => {
     expect(plainText("a&#xF8;b &#248; &nbsp;c")).toBe("aøb ø c");
   });
 });
+
+describe("feed summaries", () => {
+  it("keeps a plain text summary from the description", () => {
+    const f = parseFeed(
+      `<rss><channel><title>X</title><item><title>A</title><link>https://a.no/1</link><description>&lt;p&gt;New &lt;b&gt;guideline&lt;/b&gt; for asthma&lt;/p&gt;</description></item></channel></rss>`
+    );
+    expect(f.items[0].summary).toBe("New guideline for asthma");
+  });
+});
