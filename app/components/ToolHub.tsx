@@ -6,6 +6,7 @@ import Link from "next/link";
 import ComboBox from "./ComboBox";
 import DatePickerField from "./DatePickerField";
 import LinkBoard from "./LinkBoard";
+import HealthWidgets from "./HealthWidgets";
 import Telefonrad from "./Telefonrad";
 import Kasuistikker from "./Kasuistikker";
 import Frasekatalog from "./fraser/Frasekatalog";
@@ -52,11 +53,12 @@ import { skjemaHref } from "@/app/utils/pdfSkjema";
 import { useProfile } from "./useProfile";
 import { KASUISTIKKER, KASUISTIKK_SECTIONS } from "@/app/utils/kasuistikker";
 
-type TabKey = "tools" | "guides" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser";
+type TabKey = "tools" | "guides" | "widgets" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser";
 
 const tabs: Record<TabKey, string> = {
   tools: "Kalkulatorer",
   guides: "Lenker",
+  widgets: "Widgets",
   resources: "Verktøy",
   patientinfo: "Pasient\u00ADinformasjon",
   overviews: "Oversikter",
@@ -65,7 +67,7 @@ const tabs: Record<TabKey, string> = {
   kasuistikker: "Kasuistikker",
   fraser: "Fraser"
 };
-const tabOrder: TabKey[] = ["guides", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
+const tabOrder: TabKey[] = ["guides", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
 
 interface ResourceCardVariant {
   label: string;
@@ -3488,6 +3490,8 @@ export default function ToolHub(
       )}
 
       {activeTab === "guides" && <LinkBoard />}
+
+      {activeTab === "widgets" && <HealthWidgets />}
 
       {activeTab === "resources" && (
         <div className="resource-index" style={{ marginTop: 20, padding: 24 }}>
