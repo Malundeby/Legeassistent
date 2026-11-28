@@ -34,6 +34,7 @@ export default function ToolPage() {
           <Logo size={36} />
           <h1>Legeassistent</h1>
           <span className="beta-badge">Under utvikling</span>
+          <div className="header-account" data-account-slot />
         </div>
       </header>
       <ToolHub
