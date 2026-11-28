@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanBoard, cleanUrl, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, type Board } from "./linkBoard";
+import { BUILTIN_FEEDS, cleanBoard, cleanUrl, filterWords, matchesFilter, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, type Board } from "./linkBoard";
 
 const board = (): Board => ({
   v: 2,
@@ -63,5 +63,26 @@ describe("link board", () => {
     expect(b.widgets).toHaveLength(2);
     expect(b.widgets[1].kind).toBe("rss");
     expect(b.widgets[1].tabs[0].feeds).toContain("hdir");
+  });
+});
+
+
+describe("news filter and feed groups", () => {
+  it("splits and matches filter words", () => {
+    const w = filterWords(" Primary care, guideline ,x,");
+    expect(w).toEqual(["primary care", "guideline"]);
+    expect(matchesFilter(w, "New GUIDELINE for asthma")).toBe(true);
+    expect(matchesFilter(w, "Cardiac surgery outcomes")).toBe(false);
+    expect(matchesFilter([], "anything")).toBe(true);
+  });
+
+  it("keeps the filter and built-in feeds when cleaning", () => {
+    const b = cleanBoard({
+      v: 2,
+      columns: 3,
+      widgets: [{ id: "a", kind: "rss", column: 0, tabs: [{ id: "t", name: "", feeds: BUILTIN_FEEDS.map((f) => f.url), filter: "guideline" }] }]
+    });
+    expect(b!.widgets[0].tabs[0].feeds).toHaveLength(BUILTIN_FEEDS.length);
+    expect(b!.widgets[0].tabs[0].filter).toBe("guideline");
   });
 });

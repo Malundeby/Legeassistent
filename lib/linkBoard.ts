@@ -26,6 +26,8 @@ export interface BoardTab {
   items?: TodoItem[];
   /** Feed addresses (https) or a built-in source such as "hdir". */
   feeds?: string[];
+  /** News filter: comma separated words; an item is shown if any of them is in its title or summary. */
+  filter?: string;
 }
 
 export const WIDGET_COLORS = ["standard", "gra", "bla", "gronn", "gul", "rod", "lilla", "mork"] as const;
@@ -58,13 +60,40 @@ const MAX_TABS = 12;
 const MAX_LINKS = 200;
 const MAX_TEXT = 20000;
 const MAX_ITEMS = 200;
-const MAX_FEEDS = 8;
+const MAX_FEEDS = 16;
 
-export const BUILTIN_FEEDS: { id: string; name: string; url: string }[] = [
-  { id: "tidsskriftet", name: "Tidsskriftet", url: "https://tidsskriftet.no/rss.xml" },
-  { id: "fhi", name: "FHI", url: "https://www.fhi.no/rss/nyheter/" },
-  { id: "hdir", name: "Helsedirektoratet", url: "hdir" }
+export const FEED_GROUPS = ["Norsk", "Forskning", "Myndigheter"] as const;
+export type FeedGroup = (typeof FEED_GROUPS)[number];
+
+export const BUILTIN_FEEDS: { id: string; name: string; url: string; group: FeedGroup; note?: string }[] = [
+  { id: "tidsskriftet", name: "Tidsskriftet", url: "https://tidsskriftet.no/rss.xml", group: "Norsk" },
+  { id: "fhi", name: "FHI", url: "https://www.fhi.no/rss/nyheter/", group: "Norsk" },
+  { id: "hdir", name: "Helsedirektoratet", url: "hdir", group: "Norsk" },
+  { id: "medscape", name: "Medscape", url: "https://www.medscape.com/cx/rssfeeds/2700.xml", group: "Forskning", note: "kliniske nyheter" },
+  { id: "bmj", name: "BMJ", url: "https://www.bmj.com/rss.xml", group: "Forskning" },
+  { id: "nejm", name: "NEJM", url: "https://www.nejm.org/action/showFeed?jc=nejm&type=etoc&feed=rss", group: "Forskning" },
+  { id: "lancet", name: "The Lancet", url: "https://www.thelancet.com/rssfeed/lancet_online.xml", group: "Forskning" },
+  { id: "jama", name: "JAMA", url: "https://jamanetwork.com/rss/site_3/67.xml", group: "Forskning" },
+  { id: "ecdc", name: "ECDC", url: "https://www.ecdc.europa.eu/en/taxonomy/term/1307/feed", group: "Myndigheter" },
+  { id: "ema", name: "EMA", url: "https://www.ema.europa.eu/en/news.xml", group: "Myndigheter", note: "legemidler i EU" },
+  { id: "fda", name: "FDA", url: "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/drugs/rss.xml", group: "Myndigheter", note: "legemidler i USA" }
 ];
+
+/** Words in a news filter, lower case. */
+export function filterWords(filter: string | undefined): string[] {
+  return (filter ?? "")
+    .split(",")
+    .map((w) => w.trim().toLowerCase())
+    .filter((w) => w.length > 1)
+    .slice(0, 20);
+}
+
+/** True when the item matches one of the words (or there are no words). */
+export function matchesFilter(words: string[], text: string): boolean {
+  if (words.length === 0) return true;
+  const t = text.toLowerCase();
+  return words.some((w) => t.includes(w));
+}
 
 let seq = 0;
 export const newId = (prefix = "w") => `${prefix}_${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -123,6 +152,8 @@ function cleanTab(raw: unknown, kind: WidgetKind): BoardTab | null {
       .map(cleanFeed)
       .filter((f): f is string => f !== null)
       .slice(0, MAX_FEEDS);
+    const filter = str(r.filter, 200).trim();
+    if (filter) tab.filter = filter;
   }
   return tab;
 }
@@ -247,7 +278,7 @@ export function defaultBoard(boxes: { title: string; items: { label: string; url
     return { id: newId(), kind: "links", title: box.title, column: i % columns, color: "standard", collapsed: false, tabs: [tab], activeTab: tab.id };
   });
   const news = newWidget("rss", boxes.length % columns);
-  news.tabs[0].feeds = BUILTIN_FEEDS.map((f) => f.url);
+  news.tabs[0].feeds = BUILTIN_FEEDS.filter((f) => f.group === "Norsk").map((f) => f.url);
   widgets.push(news);
   return { v: 2, columns, background: "standard", transparency: 0, widgets };
 }
