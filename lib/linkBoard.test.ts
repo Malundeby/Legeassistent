@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { cleanBoard, cleanUrl, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, type Board } from "./linkBoard";
+
+const board = (): Board => ({
+  v: 2,
+  columns: 3,
+  background: "standard",
+  transparency: 0,
+  widgets: [
+    { ...newWidget("links", 0), id: "a" },
+    { ...newWidget("notes", 0), id: "b" },
+    { ...newWidget("todo", 1), id: "c" }
+  ]
+});
+
+describe("link board", () => {
+  it("accepts only safe link addresses", () => {
+    expect(cleanUrl("felleskatalogen.no")).toBe("https://felleskatalogen.no/");
+    expect(cleanUrl("/pdfs/x.pdf")).toBe("/pdfs/x.pdf");
+    expect(cleanUrl("javascript:alert(1)")).toBeNull();
+    expect(cleanUrl("//evil.example")).toBeNull();
+    expect(cleanUrl("data:text/html,hi")).toBeNull();
+  });
+
+  it("cleans stored data and drops what does not belong", () => {
+    const b = cleanBoard({
+      v: 2,
+      columns: 12,
+      transparency: 3,
+      widgets: [
+        { kind: "links", title: "", column: 9, color: "neon", tabs: [{ name: "A", links: [{ title: "x", url: "javascript:x" }, { title: "NEL", url: "https://nel.no" }] }] },
+        { kind: "rss", tabs: [{ feeds: ["https://fhi.no/rss", "http://usikker.no/rss", "hdir", "file:///etc"] }] },
+        "rubbish"
+      ]
+    })!;
+    expect(b.columns).toBe(7);
+    expect(b.transparency).toBe(0.8);
+    expect(b.widgets).toHaveLength(2);
+    expect(b.widgets[0]).toMatchObject({ title: "Lenker", column: 6, color: "standard" });
+    expect(b.widgets[0].tabs[0].links).toHaveLength(1);
+    expect(b.widgets[1].tabs[0].feeds).toEqual(["https://fhi.no/rss", "hdir"]);
+    expect(cleanBoard({ v: 1 })).toBeNull();
+    expect(cleanBoard([])).toBeNull();
+  });
+
+  it("moves widgets between and within columns", () => {
+    let b = moveWidget(board(), "b", 1, "c");
+    expect(columnWidgets(b, 1).map((w) => w.id)).toEqual(["b", "c"]);
+    b = moveWidget(b, "a", 1, null);
+    expect(columnWidgets(b, 1).map((w) => w.id)).toEqual(["b", "c", "a"]);
+    expect(columnWidgets(b, 0)).toHaveLength(0);
+    expect(shortestColumn(b)).toBe(0);
+  });
+
+  it("moves widgets from removed columns", () => {
+    const b = setColumns({ ...board(), widgets: [...board().widgets, { ...newWidget("links", 2), id: "d" }] }, 2);
+    expect(b.columns).toBe(2);
+    expect(b.widgets.find((w) => w.id === "d")!.column).toBe(1);
+  });
+
+  it("builds the default board with a news widget", () => {
+    const b = defaultBoard([{ title: "Medisin", items: [{ label: "RELIS", url: "https://relis.no/" }] }], 4);
+    expect(b.widgets).toHaveLength(2);
+    expect(b.widgets[1].kind).toBe("rss");
+    expect(b.widgets[1].tabs[0].feeds).toContain("hdir");
+  });
+});

@@ -5,7 +5,7 @@ import { useMemo, useState, useEffect, useRef, type CSSProperties, type MouseEve
 import Link from "next/link";
 import ComboBox from "./ComboBox";
 import DatePickerField from "./DatePickerField";
-import ModernWidgetDashboard from "./ModernWidgetDashboard";
+import LinkBoard from "./LinkBoard";
 import Telefonrad from "./Telefonrad";
 import Kasuistikker from "./Kasuistikker";
 import Frasekatalog from "./fraser/Frasekatalog";
@@ -3487,7 +3487,7 @@ export default function ToolHub(
         </div>
       )}
 
-      {activeTab === "guides" && <ModernWidgetDashboard />}
+      {activeTab === "guides" && <LinkBoard />}
 
       {activeTab === "resources" && (
         <div className="resource-index" style={{ marginTop: 20, padding: 24 }}>

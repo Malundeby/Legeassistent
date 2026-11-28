@@ -1,0 +1,262 @@
+/**
+ * The Lenker tab as a start.me-style board: fixed columns of widgets, each
+ * widget with one or more tabs. Pure data and functions; the board UI is in
+ * app/components/LinkBoard.tsx. Stored per user in user_dashboards.page (or
+ * localStorage when signed out), and always checked with cleanBoard() when read.
+ */
+
+export type WidgetKind = "links" | "notes" | "todo" | "rss";
+
+export interface BoardLink {
+  id: string;
+  title: string;
+  url: string;
+}
+export interface TodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface BoardTab {
+  id: string;
+  name: string;
+  links?: BoardLink[];
+  text?: string;
+  items?: TodoItem[];
+  /** Feed addresses (https) or a built-in source such as "hdir". */
+  feeds?: string[];
+}
+
+export const WIDGET_COLORS = ["standard", "gra", "bla", "gronn", "gul", "rod", "lilla", "mork"] as const;
+export type WidgetColor = (typeof WIDGET_COLORS)[number];
+
+export interface BoardWidget {
+  id: string;
+  kind: WidgetKind;
+  title: string;
+  column: number;
+  color: WidgetColor;
+  collapsed: boolean;
+  tabs: BoardTab[];
+  activeTab: string;
+}
+
+export interface Board {
+  v: 2;
+  columns: number;
+  background: string;
+  /** 0 = solid widgets, up to 0.8 = mostly see-through. */
+  transparency: number;
+  widgets: BoardWidget[];
+}
+
+export const MIN_COLUMNS = 1;
+export const MAX_COLUMNS = 7;
+const MAX_WIDGETS = 120;
+const MAX_TABS = 12;
+const MAX_LINKS = 200;
+const MAX_TEXT = 20000;
+const MAX_ITEMS = 200;
+const MAX_FEEDS = 8;
+
+export const BUILTIN_FEEDS: { id: string; name: string; url: string }[] = [
+  { id: "tidsskriftet", name: "Tidsskriftet", url: "https://tidsskriftet.no/rss.xml" },
+  { id: "fhi", name: "FHI", url: "https://www.fhi.no/rss/nyheter/" },
+  { id: "hdir", name: "Helsedirektoratet", url: "hdir" }
+];
+
+let seq = 0;
+export const newId = (prefix = "w") => `${prefix}_${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+/** A link address that is safe to open: http(s), or a path on this site. */
+export function cleanUrl(raw: unknown): string | null {
+  const s = str(raw, 2000).trim();
+  if (!s) return null;
+  if (s.startsWith("//")) return null;
+  if (s.startsWith("/")) return s;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`;
+  try {
+    const u = new URL(withScheme);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanFeed(raw: unknown): string | null {
+  const s = str(raw, 2000).trim();
+  if (BUILTIN_FEEDS.some((f) => f.url === s)) return s;
+  const u = cleanUrl(s);
+  return u && u.startsWith("https://") ? u : null;
+}
+
+function cleanTab(raw: unknown, kind: WidgetKind): BoardTab | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const tab: BoardTab = { id: str(r.id, 60) || newId("t"), name: str(r.name, 60).trim() };
+  if (kind === "links") {
+    tab.links = (Array.isArray(r.links) ? r.links : [])
+      .slice(0, MAX_LINKS)
+      .map((l) => {
+        const o = (l ?? {}) as Record<string, unknown>;
+        const url = cleanUrl(o.url);
+        return url ? { id: str(o.id, 60) || newId("l"), title: str(o.title, 200).trim() || url, url } : null;
+      })
+      .filter((l): l is BoardLink => l !== null);
+  } else if (kind === "notes") {
+    tab.text = str(r.text, MAX_TEXT);
+  } else if (kind === "todo") {
+    tab.items = (Array.isArray(r.items) ? r.items : [])
+      .slice(0, MAX_ITEMS)
+      .map((i) => {
+        const o = (i ?? {}) as Record<string, unknown>;
+        const text = str(o.text, 500).trim();
+        return text ? { id: str(o.id, 60) || newId("i"), text, done: o.done === true } : null;
+      })
+      .filter((i): i is TodoItem => i !== null);
+  } else {
+    tab.feeds = (Array.isArray(r.feeds) ? r.feeds : [])
+      .map(cleanFeed)
+      .filter((f): f is string => f !== null)
+      .slice(0, MAX_FEEDS);
+  }
+  return tab;
+}
+
+export function cleanWidget(raw: unknown, columns: number): BoardWidget | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const kind: WidgetKind = r.kind === "notes" || r.kind === "todo" || r.kind === "rss" ? r.kind : "links";
+  const tabs = (Array.isArray(r.tabs) ? r.tabs : [])
+    .slice(0, MAX_TABS)
+    .map((t) => cleanTab(t, kind))
+    .filter((t): t is BoardTab => t !== null);
+  if (tabs.length === 0) tabs.push(emptyTab(kind));
+  const activeTab = tabs.some((t) => t.id === r.activeTab) ? String(r.activeTab) : tabs[0].id;
+  return {
+    id: str(r.id, 60) || newId(),
+    kind,
+    title: str(r.title, 80).trim() || DEFAULT_TITLES[kind],
+    column: clamp(Math.round(Number(r.column) || 0), 0, columns - 1),
+    color: (WIDGET_COLORS as readonly string[]).includes(String(r.color)) ? (r.color as WidgetColor) : "standard",
+    collapsed: r.collapsed === true,
+    tabs,
+    activeTab
+  };
+}
+
+/** Checks everything read from storage. Unknown or broken parts are dropped, never trusted. */
+export function cleanBoard(raw: unknown): Board | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (r.v !== 2) return null;
+  const columns = clamp(Math.round(Number(r.columns) || 4), MIN_COLUMNS, MAX_COLUMNS);
+  const widgets = (Array.isArray(r.widgets) ? r.widgets : [])
+    .slice(0, MAX_WIDGETS)
+    .map((w) => cleanWidget(w, columns))
+    .filter((w): w is BoardWidget => w !== null);
+  const t = Number(r.transparency);
+  return {
+    v: 2,
+    columns,
+    background: str(r.background, 40) || "standard",
+    transparency: Number.isFinite(t) ? clamp(t, 0, 0.8) : 0,
+    widgets
+  };
+}
+
+export const DEFAULT_TITLES: Record<WidgetKind, string> = {
+  links: "Lenker",
+  notes: "Notater",
+  todo: "Oppgaver",
+  rss: "Nyheter"
+};
+
+export function emptyTab(kind: WidgetKind, name = ""): BoardTab {
+  const id = newId("t");
+  if (kind === "links") return { id, name, links: [] };
+  if (kind === "notes") return { id, name, text: "" };
+  if (kind === "todo") return { id, name, items: [] };
+  return { id, name, feeds: [] };
+}
+
+export function newWidget(kind: WidgetKind, column: number): BoardWidget {
+  const tab = emptyTab(kind);
+  if (kind === "rss") tab.feeds = [BUILTIN_FEEDS[0].url];
+  return { id: newId(), kind, title: DEFAULT_TITLES[kind], column, color: "standard", collapsed: false, tabs: [tab], activeTab: tab.id };
+}
+
+/** The column with the fewest widgets, for adding new ones. */
+export function shortestColumn(board: Board): number {
+  const counts = Array.from({ length: board.columns }, () => 0);
+  for (const w of board.widgets) counts[w.column]++;
+  return counts.indexOf(Math.min(...counts));
+}
+
+/** Widgets of one column, in order. */
+export const columnWidgets = (board: Board, column: number) => board.widgets.filter((w) => w.column === column);
+
+/**
+ * Moves a widget to a column, before the widget `beforeId` (or last). Order
+ * within a column is the order in board.widgets.
+ */
+export function moveWidget(board: Board, id: string, column: number, beforeId: string | null): Board {
+  const w = board.widgets.find((x) => x.id === id);
+  if (!w || id === beforeId) return board;
+  const rest = board.widgets.filter((x) => x.id !== id);
+  const moved = { ...w, column: clamp(column, 0, board.columns - 1) };
+  let at = beforeId ? rest.findIndex((x) => x.id === beforeId) : -1;
+  if (at === -1) {
+    // After the last widget of that column.
+    let last = -1;
+    rest.forEach((x, i) => {
+      if (x.column === moved.column) last = i;
+    });
+    at = last + 1;
+  }
+  rest.splice(at, 0, moved);
+  return { ...board, widgets: rest };
+}
+
+/** Fewer columns: widgets in removed columns move to the last remaining one. */
+export function setColumns(board: Board, columns: number): Board {
+  const c = clamp(Math.round(columns), MIN_COLUMNS, MAX_COLUMNS);
+  return { ...board, columns: c, widgets: board.widgets.map((w) => (w.column >= c ? { ...w, column: c - 1 } : w)) };
+}
+
+export function updateWidget(board: Board, id: string, fn: (w: BoardWidget) => BoardWidget): Board {
+  return { ...board, widgets: board.widgets.map((w) => (w.id === id ? fn(w) : w)) };
+}
+
+export function updateTab(w: BoardWidget, tabId: string, fn: (t: BoardTab) => BoardTab): BoardWidget {
+  return { ...w, tabs: w.tabs.map((t) => (t.id === tabId ? fn(t) : t)) };
+}
+
+/** A starting board from the standard link collection, spread over the columns. */
+export function defaultBoard(boxes: { title: string; items: { label: string; url: string }[] }[], columns = 4): Board {
+  const widgets: BoardWidget[] = boxes.map((box, i) => {
+    const tab: BoardTab = {
+      id: newId("t"),
+      name: "",
+      links: box.items.map((it) => ({ id: newId("l"), title: it.label, url: cleanUrl(it.url) ?? it.url }))
+    };
+    return { id: newId(), kind: "links", title: box.title, column: i % columns, color: "standard", collapsed: false, tabs: [tab], activeTab: tab.id };
+  });
+  const news = newWidget("rss", boxes.length % columns);
+  news.tabs[0].feeds = BUILTIN_FEEDS.map((f) => f.url);
+  widgets.push(news);
+  return { v: 2, columns, background: "standard", transparency: 0, widgets };
+}
+
+/** Domain of a link, for its icon. Null for links on this site. */
+export function linkHost(url: string): string | null {
+  try {
+    return url.startsWith("/") ? null : new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
