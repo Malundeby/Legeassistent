@@ -1,4 +1,4 @@
-import ModernWidgetDashboard from "../components/ModernWidgetDashboard";
+import LinkBoard from "../components/LinkBoard";
 
 export default function WidgetsPage() {
   return (
@@ -8,7 +8,7 @@ export default function WidgetsPage() {
         <p>Notater og huskelister - alt på ett sted</p>
         <p className="header-tagline">Drag & drop for å organisere</p>
       </header>
-      <ModernWidgetDashboard />
+      <LinkBoard />
       <p className="footer-note">
         Uten innlogging lagres siden bare i nettleseren. Innlogget lagres den på kontoen din.
       </p>

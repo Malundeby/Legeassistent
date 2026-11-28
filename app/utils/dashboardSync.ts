@@ -32,3 +32,20 @@ export async function saveUserDashboard(
     .upsert({ user_id: userId, widgets, updated_at: new Date().toISOString() });
   if (error) throw error;
 }
+
+/**
+ * The start.me-style board (lib/linkBoard.ts) lives in user_dashboards.page
+ * (sql/0014). The old `widgets` column is left untouched as a backup.
+ */
+export async function loadUserBoard(supabase: SupabaseClient, userId: string): Promise<unknown | null> {
+  const { data, error } = await supabase.from("user_dashboards").select("page").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data?.page ?? null;
+}
+
+export async function saveUserBoard(supabase: SupabaseClient, userId: string, page: unknown) {
+  const { error } = await supabase
+    .from("user_dashboards")
+    .upsert({ user_id: userId, page, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) throw error;
+}
