@@ -5,6 +5,8 @@
  * localStorage when signed out), and always checked with cleanBoard() when read.
  */
 
+import { isDueDate } from "./dueDate";
+
 export type WidgetKind = "links" | "notes" | "todo" | "rss";
 
 export interface BoardLink {
@@ -16,6 +18,8 @@ export interface TodoItem {
   id: string;
   text: string;
   done: boolean;
+  /** Deadline as YYYY-MM-DD. */
+  due?: string;
 }
 
 export interface BoardTab {
@@ -145,7 +149,10 @@ function cleanTab(raw: unknown, kind: WidgetKind): BoardTab | null {
       .map((i) => {
         const o = (i ?? {}) as Record<string, unknown>;
         const text = str(o.text, 500).trim();
-        return text ? { id: str(o.id, 60) || newId("i"), text, done: o.done === true } : null;
+        if (!text) return null;
+        const item: TodoItem = { id: str(o.id, 60) || newId("i"), text, done: o.done === true };
+        if (isDueDate(o.due)) item.due = o.due;
+        return item;
       })
       .filter((i): i is TodoItem => i !== null);
   } else {

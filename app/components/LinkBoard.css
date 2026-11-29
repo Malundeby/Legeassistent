@@ -675,15 +675,112 @@
   text-decoration: line-through;
   opacity: 0.55;
 }
-.lb-todo li button {
+.lb-todo li .lb-todo-del,
+.lb-todo li .lb-due-clear {
   border: 0;
   background: none;
   color: inherit;
   opacity: 0;
   cursor: pointer;
+  padding: 0 3px;
 }
-.lb-todo li:hover button {
+.lb-todo li:hover .lb-todo-del,
+.lb-todo li:hover .lb-due-clear,
+.lb-todo li:focus-within .lb-todo-del {
   opacity: 0.6;
+}
+.lb-due-clear {
+  font-size: 11px;
+}
+
+/* Deadlines */
+.lb-due-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.lb-due-input {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+  padding: 0;
+}
+.lb-due {
+  border: 0;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  background: rgba(var(--shade-rgb), 0.08);
+  color: var(--muted);
+}
+.lb-due-over {
+  background: rgba(192, 57, 43, 0.14);
+  color: #b03a2e;
+}
+.lb-due-idag {
+  background: rgba(230, 126, 34, 0.18);
+  color: #a04f0c;
+}
+.lb-due-snart {
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--primary);
+}
+.lb-due-done {
+  opacity: 0.5;
+}
+.lb-widget.dark .lb-due-over { color: #ff9a8f; }
+.lb-widget.dark .lb-due-idag { color: #ffc27a; }
+.lb-due-add {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 13px;
+  opacity: 0;
+  padding: 0 3px;
+  color: inherit;
+}
+.lb-todo li:hover .lb-due-add,
+.lb-due-add:focus-visible {
+  opacity: 0.6;
+}
+@media (hover: none) {
+  .lb-due-add,
+  .lb-todo li .lb-todo-del {
+    opacity: 0.45;
+  }
+}
+.lb-due-add-new {
+  opacity: 0.75;
+  font-size: 12.5px;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  height: 30px;
+  padding: 0 8px;
+  margin-top: 6px;
+}
+.lb-todo-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.lb-todo-add .lb-due {
+  margin-top: 6px;
+}
+.lb-due-summary {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 6px;
 }
 .lb-progress {
   height: 4px;
@@ -698,7 +795,9 @@
   background: var(--primary);
   transition: width 0.2s;
 }
-.lb-todo-add input {
+.lb-todo-add input:not(.lb-due-input) {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   box-sizing: border-box;
   height: 30px;
