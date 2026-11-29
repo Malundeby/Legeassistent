@@ -6,14 +6,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  const since = new Date(Date.now() - 120 * 86_400_000).toISOString();
   const { data, error } = await createAdminClient()
     .from("news_picks")
     .select("link, title, summary, source, published_at, category, note, decided_at")
     .eq("status", "publisert")
     .gte("decided_at", since)
     .order("decided_at", { ascending: false })
-    .limit(12);
+    .limit(60);
   if (error) return NextResponse.json({ items: [] }, { status: 200 });
   return NextResponse.json(
     { items: data ?? [] },
