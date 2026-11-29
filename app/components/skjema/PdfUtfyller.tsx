@@ -183,6 +183,13 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
   const [focusId, setFocusId] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [top, setTop] = useState(0);
+  // Search in the PDF (Ctrl/Cmd+F or the Søk button), with pdf.js' find controller.
+  const eventBusRef = useRef<any>(null);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [findCount, setFindCount] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
+  const [findPending, setFindPending] = useState(false);
 
   // Fill the window below the account bar.
   useEffect(() => {
@@ -314,15 +321,24 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
         viewerDiv.innerHTML = "";
         const eventBus = new viewerLib.EventBus();
         const linkService = new viewerLib.PDFLinkService({ eventBus, externalLinkTarget: 2 });
+        const findController = new viewerLib.PDFFindController({ linkService, eventBus });
         const viewer = new viewerLib.PDFViewer({
           container,
           viewer: viewerDiv,
           eventBus,
           linkService,
+          findController,
           annotationMode: pdfjs.AnnotationMode.ENABLE_FORMS,
           annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
-          textLayerMode: 0,
+          // The text layer is needed to show search hits (and lets text be selected and copied).
+          textLayerMode: 1,
           removePageBorders: false
+        });
+        eventBusRef.current = eventBus;
+        eventBus.on("updatefindmatchescount", (e: any) => e.matchesCount && setFindCount(e.matchesCount));
+        eventBus.on("updatefindcontrolstate", (e: any) => {
+          setFindPending(e.state === 3);
+          if (e.matchesCount) setFindCount(e.matchesCount);
         });
         linkService.setViewer(viewer);
         viewerRef.current = viewer;
@@ -347,6 +363,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
 
         viewer.setDocument(doc);
         linkService.setDocument(doc, null);
+        findController.setDocument(doc);
         setStatus("ready");
 
         // 2) Flat PDFs: find printed "Dato: ____" labels and place text after them.
@@ -374,6 +391,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
         /* ignore */
       }
       viewerRef.current = null;
+      eventBusRef.current = null;
       docRef.current?.destroy?.();
       docRef.current = null;
       loadingTask?.destroy?.();
@@ -450,6 +468,42 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
   const dropIfEmpty = (id: string) => {
     setSilently((ms) => ms.filter((m) => m.id !== id || m.shape || m.text.trim()));
   };
+
+  const runFind = (query: string, type: "" | "again", previous = false) => {
+    eventBusRef.current?.dispatch("find", {
+      source: null,
+      type,
+      query,
+      caseSensitive: false,
+      entireWord: false,
+      highlightAll: true,
+      findPrevious: previous,
+      matchDiacritics: false
+    });
+  };
+  const openFind = () => {
+    setFindOpen(true);
+    requestAnimationFrame(() => {
+      findInputRef.current?.focus();
+      findInputRef.current?.select();
+    });
+  };
+  const closeFind = () => {
+    setFindOpen(false);
+    eventBusRef.current?.dispatch("findbarclose", { source: null });
+  };
+
+  // Ctrl+F / Cmd+F searches in the PDF instead of only the part of the page the browser has drawn.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f" && status === "ready") {
+        e.preventDefault();
+        openFind();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   // Ctrl+Z / Cmd+Z undoes the last change, Shift+Ctrl+Z / Ctrl+Y redoes it.
   // In the PDF's own form fields and in other inputs the browser's undo is used.
@@ -888,6 +942,17 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
           </button>
           <InkPicker value={ink} inks={INKS} onChange={(i) => { setInk(i); setPadDrawing((d) => (d ? { ...d, ink: i } : d)); }} />
           <span className="pu-sep" />
+          <button
+            type="button"
+            className={`pu-btn${findOpen ? " on" : ""}`}
+            onClick={() => (findOpen ? closeFind() : openFind())}
+            disabled={status !== "ready"}
+            aria-pressed={findOpen}
+            title="Søk i dokumentet (Ctrl+F)"
+          >
+            🔍 Søk
+          </button>
+          <span className="pu-sep" />
           <button type="button" className="pu-btn" onClick={() => zoom(1 / 1.15)} aria-label="Zoom ut">−</button>
           <span className="pu-zoom">{Math.round(scale * 100)} %</span>
           <button type="button" className="pu-btn" onClick={() => zoom(1.15)} aria-label="Zoom inn">+</button>
@@ -1023,6 +1088,37 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
         <div ref={containerRef} className="pu-container">
           <div ref={viewerDivRef} className="pdfViewer" />
         </div>
+        {findOpen && (
+          <div className="pu-find" role="search">
+            <input
+              ref={findInputRef}
+              type="search"
+              value={findQuery}
+              placeholder="Søk i dokumentet"
+              aria-label="Søk i dokumentet"
+              onChange={(e) => {
+                setFindQuery(e.target.value);
+                runFind(e.target.value, "");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  runFind(findQuery, "again", e.shiftKey);
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  closeFind();
+                }
+              }}
+            />
+            <span className="pu-find-count" aria-live="polite">
+              {findQuery.trim() ? (findPending && !findCount.total ? "Søker …" : findCount.total ? `${findCount.current} av ${findCount.total}` : "Ingen treff") : ""}
+            </span>
+            <button type="button" className="pu-btn" onClick={() => runFind(findQuery, "again", true)} disabled={!findCount.total} aria-label="Forrige treff" title="Forrige (Shift+Enter)">↑</button>
+            <button type="button" className="pu-btn" onClick={() => runFind(findQuery, "again")} disabled={!findCount.total} aria-label="Neste treff" title="Neste (Enter)">↓</button>
+            <button type="button" className="pu-btn" onClick={closeFind} aria-label="Lukk søk" title="Lukk (Esc)">×</button>
+          </div>
+        )}
       </div>
 
       {pages.map((p) => {
@@ -1325,6 +1421,12 @@ const CSS = `
 .pu-info{margin:8px 14px 0}
 .pu-stage{position:relative;flex:1;min-height:0}
 .pu-container{position:absolute;inset:0;overflow:auto}
+.pu-find{position:absolute;top:10px;right:18px;z-index:70;display:flex;align-items:center;gap:4px;padding:6px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-soft)}
+.pu-find input{height:30px;width:220px;max-width:46vw;border:1px solid var(--border);border-radius:7px;padding:0 8px;font:inherit;font-size:14px}
+.pu-find input:focus{outline:2px solid var(--focus);outline-offset:0}
+.pu-find-count{min-width:72px;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pu-container .textLayer .highlight{background-color:rgba(255,200,0,.45)}
+.pu-container .textLayer .highlight.selected{background-color:rgba(255,120,0,.6)}
 .pu-container .pdfViewer .page{margin:12px auto;box-shadow:0 6px 18px rgba(0,0,0,.12);border:0}
 .pu-layer{position:absolute;inset:0;z-index:30;pointer-events:none}
 .pu-marks{position:absolute;inset:0}
