@@ -162,6 +162,8 @@ function Details({ c, onPick }: { c: IcpcCode; onPick: (code: string) => void })
 }
 
 const NEW_GROUP = "__ny__";
+const NO_GROUP = "__uten__";
+const FOLD_KEY = "dg-favoritt-grupper-skjult";
 
 /** Choose a favourite group for one code, or make a new one. */
 function GroupPicker({
@@ -341,6 +343,31 @@ export default function DiagnosisPage() {
   const favCount = favGroups.reduce((n, g) => n + g.codes.length, 0);
   const groups = useMemo(() => groupNames(usage), [usage]);
   const [arranging, setArranging] = useState(false);
+
+  // Folded favourite groups, remembered in this browser.
+  const [folded, setFolded] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]");
+      if (Array.isArray(v)) setFolded(v.filter((x): x is string => typeof x === "string").slice(0, 100));
+    } catch {
+      /* storage not available */
+    }
+  }, []);
+  const foldKey = (name: string | null) => name ?? NO_GROUP;
+  const isFolded = (name: string | null) => folded.includes(foldKey(name));
+  const toggleFold = (name: string | null) => {
+    const k = foldKey(name);
+    setFolded((f) => {
+      const next = f.includes(k) ? f.filter((x) => x !== k) : [...f, k];
+      try {
+        localStorage.setItem(FOLD_KEY, JSON.stringify(next));
+      } catch {
+        /* storage not available */
+      }
+      return next;
+    });
+  };
   const topCodes = useMemo(
     () => topUsed(usage).flatMap((u): [IcpcCode, number][] => (byCode.has(u.code) ? [[byCode.get(u.code)!, u.copies]] : [])),
     [usage, byCode]
@@ -460,7 +487,19 @@ export default function DiagnosisPage() {
                     <div key={g.name ?? ""} className="dg-subgroup">
                       {(g.name !== null || groups.length > 0) && (
                         <h4>
-                          {g.name ?? "Uten gruppe"} <span>{g.codes.length}</span>
+                          <button
+                            type="button"
+                            className="dg-fold"
+                            onClick={() => toggleFold(g.name)}
+                            aria-expanded={arranging || !isFolded(g.name)}
+                            disabled={arranging}
+                            title={isFolded(g.name) ? "Vis gruppen" : "Skjul gruppen"}
+                          >
+                            <span className="dg-chev" aria-hidden="true">
+                              {arranging || !isFolded(g.name) ? "▾" : "▸"}
+                            </span>
+                            {g.name ?? "Uten gruppe"} <span>{g.codes.length}</span>
+                          </button>
                           {arranging && g.name !== null && (
                             <button type="button" className="dg-more" onClick={() => renameGroup(g.name!)}>
                               Gi nytt navn
@@ -468,16 +507,18 @@ export default function DiagnosisPage() {
                           )}
                         </h4>
                       )}
-                      <ul className="dg-list">
-                        {g.codes.map((c) => (
-                          <CodeRow
-                            key={c.c}
-                            c={c}
-                            {...rowProps("f")}
-                            extra={arranging ? <GroupPicker code={c.c} value={g.name} groups={groups} onChange={setGroup} /> : undefined}
-                          />
-                        ))}
-                      </ul>
+                      {(arranging || groups.length === 0 || !isFolded(g.name)) && (
+                        <ul className="dg-list">
+                          {g.codes.map((c) => (
+                            <CodeRow
+                              key={c.c}
+                              c={c}
+                              {...rowProps("f")}
+                              extra={arranging ? <GroupPicker code={c.c} value={g.name} groups={groups} onChange={setGroup} /> : undefined}
+                            />
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   ))
                 )}
