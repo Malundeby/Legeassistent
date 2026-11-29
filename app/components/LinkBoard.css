@@ -645,13 +645,7 @@
 .lb-md-tools button:nth-child(3) {
   text-decoration: underline;
 }
-.lb-note-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px;
-  line-height: 1.45;
-  resize: vertical;
-}
+
 
 /* To-dos */
 .lb-todo ul {
@@ -826,4 +820,38 @@
 .lb-widget.dark .lb-src {
   color: hsl(var(--src-h, 200) 70% 80%);
   background: hsl(var(--src-h, 200) 60% 60% / 0.22);
+}
+
+/* Note editor: formatted text while typing */
+.lb-note-editor {
+  min-height: 110px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  outline: none;
+  cursor: text;
+}
+.lb-note-editor:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.15);
+}
+.lb-note-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
+.lb-note-editor div {
+  margin: 0;
+}
+.lb-widget.dark .lb-note-editor {
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+}
+.lb-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
