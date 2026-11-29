@@ -31,7 +31,8 @@ import {
 } from "@/lib/linkBoard";
 import { BOARD_BACKGROUNDS, backgroundById } from "@/lib/boardBackgrounds";
 import { renderMarkdown } from "@/lib/miniMarkdown";
-import type { Feed, FeedItem } from "@/lib/feeds";
+import type { FeedItem } from "@/lib/feeds";
+import { ago, loadNews, sourceHue } from "@/lib/newsClient";
 import { defaultLinkBoxes } from "@/app/utils/toolHubLinks";
 import { loadUserBoard, saveUserBoard } from "@/app/utils/dashboardSync";
 import { isPdfUrl, skjemaHref } from "@/app/utils/pdfSkjema";
@@ -787,45 +788,6 @@ function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) =
   );
 }
 
-/* News: fetched through /api/rss and kept for the session, so tabs and re-renders don't refetch. */
-const feedCache = new Map<string, { at: number; feed?: Feed; error?: string }>();
-const FEED_TTL = 10 * 60 * 1000;
-
-async function loadFeed(url: string, force = false): Promise<{ feed?: Feed; error?: string }> {
-  const hit = feedCache.get(url);
-  if (hit && !force && Date.now() - hit.at < FEED_TTL) return hit;
-  try {
-    const res = await fetch(`/api/rss?url=${encodeURIComponent(url)}`);
-    const j = await res.json();
-    const out = res.ok ? { at: Date.now(), feed: j as Feed } : { at: Date.now(), error: String(j?.error ?? "Kunne ikke hente") };
-    feedCache.set(url, out);
-    return out;
-  } catch {
-    return { error: "Kunne ikke hente nyhetene." };
-  }
-}
-
-const feedName = (url: string, feed?: Feed) =>
-  BUILTIN_FEEDS.find((f) => f.url === url)?.name ?? feed?.title ?? linkHost(url) ?? url;
-
-/** A stable colour per source, for the small label in a combined list. */
-function sourceHue(name: string): number {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
-}
-
-function ago(iso?: string): string {
-  if (!iso) return "";
-  const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  if (min < 60) return `${Math.max(1, min)} min`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `${h} t`;
-  const d = Math.round(h / 24);
-  if (d < 14) return `${d} d`;
-  return new Date(iso).toLocaleDateString("nb-NO", { day: "numeric", month: "short" });
-}
-
 function RssBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; setTab: (fn: (t: BoardTab) => BoardTab) => void }) {
   const feeds = useMemo(() => tab.feeds ?? [], [tab.feeds]);
   const [state, setState] = useState<{ items: (FeedItem & { source: string })[]; errors: string[]; loading: boolean }>({ items: [], errors: [], loading: true });
@@ -836,14 +798,7 @@ function RssBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; se
   const refresh = useCallback(
     async (force = false) => {
       setState((s) => ({ ...s, loading: true }));
-      const results = await Promise.all(feeds.map(async (u) => ({ u, r: await loadFeed(u, force) })));
-      const items: (FeedItem & { source: string })[] = [];
-      const errors: string[] = [];
-      for (const { u, r } of results) {
-        if (r.feed) items.push(...r.feed.items.map((i) => ({ ...i, source: feedName(u, r.feed) })));
-        else errors.push(`${feedName(u)}: ${r.error}`);
-      }
-      items.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+      const { items, errors } = await loadNews(feeds, force);
       setState({ items, errors, loading: false });
     },
     [feeds]

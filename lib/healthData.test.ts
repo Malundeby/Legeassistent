@@ -69,3 +69,23 @@ describe("healthData", () => {
     expect(pollenLevel(0.4, [10, 100])).toBe(0);
   });
 });
+
+import { agentSeries, weekLabel } from "./healthData";
+
+describe("table 733", () => {
+  it("reads agents and handles 2026-47 weeks", () => {
+    const ds733 = {
+      id: ["Agens", "xPrøveåruke", "MEASURE_TYPE"],
+      size: [2, 1, 3],
+      value: [6298, 981, 15.6, 8441, 865, 10.2],
+      dimension: {
+        Agens: { category: { index: { Rhinovirus: 0, "Influensavirus A": 1 } } },
+        "xPrøveåruke": { category: { index: { "2026-47": 0 } } },
+        MEASURE_TYPE: { category: { index: { Antall_Tester: 0, Antall_positive: 1, Andel_positive: 2 } } }
+      }
+    };
+    expect(agentSeries(ds733, "Influensavirus A", ["2026-47"])[0]).toEqual({ week: "2026-47", tests: 8441, detections: 865, rate: 10.2 });
+    expect(weekLabel("2026-47")).toBe("uke 47");
+    expect(sortWeeks(["2026-47", "2025-52", "2026-3"])).toEqual(["2025-52", "2026-3", "2026-47"]);
+  });
+});

@@ -65,7 +65,7 @@ type TabKey = "tools" | "guides" | "widgets" | "resources" | "patientinfo" | "ov
 const tabs: Record<TabKey, string> = {
   tools: "Kalkulatorer",
   guides: "Lenker",
-  widgets: "Widgets",
+  widgets: "Nyheter og tall",
   resources: "Verktøy",
   patientinfo: "Pasient\u00ADinformasjon",
   overviews: "Oversikter",
@@ -77,7 +77,7 @@ const tabs: Record<TabKey, string> = {
 /** Tab names in the address (/?fane=widgets), so a reload or a shared link opens the same tab. */
 const tabSlugs: Record<TabKey, string> = {
   guides: "lenker",
-  widgets: "widgets",
+  widgets: "nyheter",
   tools: "kalkulatorer",
   resources: "verktoy",
   patientinfo: "pasientinformasjon",
@@ -698,7 +698,9 @@ export default function ToolHub(
   useEffect(() => {
     if (initialTab || window.location.pathname !== "/") return;
     const slug = new URLSearchParams(window.location.search).get("fane");
-    const key = (Object.keys(tabSlugs) as TabKey[]).find((k) => tabSlugs[k] === slug);
+    // "widgets" was the tab's name before it became Nyheter og tall.
+    const wanted = slug === "widgets" ? "nyheter" : slug;
+    const key = (Object.keys(tabSlugs) as TabKey[]).find((k) => tabSlugs[k] === wanted);
     if (key) setActiveTab(key);
     tabFromUrlRead.current = true;
   }, [initialTab]);

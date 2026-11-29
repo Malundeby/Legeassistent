@@ -69,6 +69,7 @@ export const BUILTIN_FEEDS: { id: string; name: string; url: string; group: Feed
   { id: "tidsskriftet", name: "Tidsskriftet", url: "https://tidsskriftet.no/rss.xml", group: "Norsk" },
   { id: "fhi", name: "FHI", url: "https://www.fhi.no/rss/nyheter/", group: "Norsk" },
   { id: "hdir", name: "Helsedirektoratet", url: "hdir", group: "Norsk" },
+  { id: "sykepleien", name: "Sykepleien", url: "https://sykepleien.no/rss.xml", group: "Norsk" },
   { id: "medscape", name: "Medscape", url: "https://www.medscape.com/cx/rssfeeds/2700.xml", group: "Forskning", note: "kliniske nyheter" },
   { id: "bmj", name: "BMJ", url: "https://www.bmj.com/rss.xml", group: "Forskning" },
   { id: "nejm", name: "NEJM", url: "https://www.nejm.org/action/showFeed?jc=nejm&type=etoc&feed=rss", group: "Forskning" },

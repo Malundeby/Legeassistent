@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   PLACES,
+  RESP_REGIONS,
   airLevel,
   weekLabel,
   type AirNow,
@@ -11,11 +12,12 @@ import {
   type Trend,
   type WeekPoint
 } from "@/lib/healthData";
+import NewsFeed from "./NewsFeed";
 import "./HealthWidgets.css";
 
 /**
- * Widgets tab: live health data from open sources, plus an overview of the
- * other health APIs that could be added later.
+ * Nyheter og tall tab: merged medical news on the left, live health data from
+ * open sources on the right, and an overview of other health APIs.
  */
 
 const PLACE_KEY = "helse-sted";
@@ -111,39 +113,44 @@ export default function HealthWidgets() {
     <div className="hw">
       <div className="hw-bar">
         <div>
-          <h2>Widgets</h2>
-          <p>Oppdaterte helsedata fra åpne kilder.</p>
-        </div>
-        <div className="hw-place">
-          <label htmlFor="hw-place">Sted for luft og pollen</label>
-          <div className="hw-place-row">
-            <select
-              id="hw-place"
-              value={known ? place!.name : "__mine"}
-              onChange={(e) => {
-                const p = PLACES.find((x) => x.name === e.target.value);
-                if (p) choose(p);
-              }}
-            >
-              {!known && place && <option value="__mine">{place.name}</option>}
-              {PLACES.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <button type="button" className="hw-btn" onClick={useMyPosition} disabled={locating}>
-              {locating ? "Finner…" : "📍 Min posisjon"}
-            </button>
-          </div>
-          {locError && <small className="hw-err">{locError}</small>}
+          <h2>Nyheter og tall</h2>
+          <p>Medisinske nyheter og oppdaterte helsedata fra åpne kilder.</p>
         </div>
       </div>
 
-      <div className="hw-grid">
-        <InfectionCard />
-        <AirCard query={q} placeName={place?.name ?? ""} />
-        <PollenCard query={q} />
+      <div className="hw-layout">
+        <NewsFeed />
+
+        <aside className="hw-side" aria-label="Helsedata">
+          <InfectionCard />
+
+          <div className="hw-place">
+            <label htmlFor="hw-place">Sted for luft og pollen</label>
+            <div className="hw-place-row">
+              <select
+                id="hw-place"
+                value={known ? place!.name : "__mine"}
+                onChange={(e) => {
+                  const p = PLACES.find((x) => x.name === e.target.value);
+                  if (p) choose(p);
+                }}
+              >
+                {!known && place && <option value="__mine">{place.name}</option>}
+                {PLACES.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="hw-btn" onClick={useMyPosition} disabled={locating}>
+                {locating ? "Finner…" : "📍 Min posisjon"}
+              </button>
+            </div>
+            {locError && <small className="hw-err">{locError}</small>}
+          </div>
+          <AirCard query={q} placeName={place?.name ?? ""} />
+          <PollenCard query={q} />
+        </aside>
       </div>
 
       <ApiOverview />
@@ -198,9 +205,31 @@ function Status<T>({ load, children }: { load: Load<T>; children: (data: T) => R
 
 const TREND_TEXT: Record<Trend, string> = { opp: "↗ økende", ned: "↘ synkende", flat: "→ stabil" };
 
+const REGION_KEY = "helse-fylke";
+
 function InfectionCard() {
-  const [load, reload] = useApi<{ source: string; weeks: string[]; agents: Agent[] }>("/api/helse?kilde=smitte");
+  const [region, setRegion] = useState<string | null>(null);
+  useEffect(() => {
+    let r = "0";
+    try {
+      r = localStorage.getItem(REGION_KEY) ?? "0";
+    } catch {
+      /* ignore */
+    }
+    setRegion(RESP_REGIONS.some((x) => x.code === r) ? r : "0");
+  }, []);
+  const [load, reload] = useApi<{ source: string; region: string; weeks: string[]; agents: Agent[] }>(
+    region === null ? null : `/api/helse?kilde=smitte&fylke=${encodeURIComponent(region)}`
+  );
   const last = load.state === "ok" ? load.data.weeks[load.data.weeks.length - 1] : "";
+  const pick = (r: string) => {
+    setRegion(r);
+    try {
+      localStorage.setItem(REGION_KEY, r);
+    } catch {
+      /* ignore */
+    }
+  };
   return (
     <Card
       title="Luftveisinfeksjoner"
@@ -209,34 +238,62 @@ function InfectionCard() {
       source={load.state === "ok" ? load.data.source : "FHI Statistikk"}
       onReload={reload}
     >
+      <select
+        className="hw-region"
+        aria-label="Fylke for smittetall"
+        value={region ?? "0"}
+        onChange={(e) => pick(e.target.value)}
+      >
+        {RESP_REGIONS.map((r) => (
+          <option key={r.code} value={r.code}>
+            {r.label}
+          </option>
+        ))}
+      </select>
       <Status load={load}>
-        {(d) => (
-          <ul className="hw-agents">
-            {d.agents.map((a) => {
-              const p = a.series[a.series.length - 1];
-              return (
-                <li key={a.key}>
-                  <div className="hw-agent-top">
-                    <strong>{a.label}</strong>
-                    <span className="hw-rate">{p?.rate != null ? `${p.rate.toFixed(1).replace(".", ",")} %` : "–"}</span>
-                  </div>
-                  <Sparkline series={a.series} />
-                  <div className="hw-agent-foot">
-                    <span>
-                      {p?.detections ?? "–"} av {p?.tests ?? "–"} prøver
-                    </span>
-                    <span className={`hw-trend hw-trend-${a.trend}`}>{TREND_TEXT[a.trend]}</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        {(d) => {
+          const rows = [...d.agents].sort(
+            (a, b) => (b.series[b.series.length - 1]?.rate ?? -1) - (a.series[a.series.length - 1]?.rate ?? -1)
+          );
+          return (
+            <table className="hw-resp">
+              <thead>
+                <tr>
+                  <th>Agens</th>
+                  <th aria-label="Siste 12 uker" />
+                  <th className="hw-num">Andel</th>
+                  <th aria-label="Trend" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((a) => {
+                  const p = a.series[a.series.length - 1];
+                  return (
+                    <tr key={a.key} title={`${p?.detections ?? "–"} positive av ${p?.tests ?? "–"} prøver`}>
+                      <th>{a.label}</th>
+                      <td className="hw-spark-cell">
+                        <Sparkline series={a.series} />
+                      </td>
+                      <td className="hw-num">
+                        <strong>{p?.rate != null ? `${p.rate.toFixed(1).replace(".", ",")} %` : "–"}</strong>
+                      </td>
+                      <td className={`hw-trend hw-trend-${a.trend}`} title={TREND_TEXT[a.trend]}>
+                        {TREND_ARROW[a.trend]}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          );
+        }}
       </Status>
-      <p className="hw-note">Siste {load.state === "ok" ? load.data.weeks.length : 12} uker. FHI oppdaterer ukentlig.</p>
+      <p className="hw-note">Kurvene viser de siste 12 ukene. FHI oppdaterer hver uke. Hold musen over en rad for antall prøver.</p>
     </Card>
   );
 }
+
+const TREND_ARROW: Record<Trend, string> = { opp: "↗", ned: "↘", flat: "→" };
 
 function Sparkline({ series }: { series: WeekPoint[] }) {
   const vals = series.map((p) => p.rate ?? 0);
@@ -384,7 +441,7 @@ const APIS: { name: string; owner: string; what: string; status: ApiStatus; url:
   {
     name: "FHI Statistikk",
     owner: "Folkehelseinstituttet",
-    what: "Smittetall (MSIS), vaksinasjonsdekning (SYSVAK), reseptregisteret, dødsårsaker og folkehelseprofiler. Omtrent 400 tabeller.",
+    what: "Påvisninger av elleve luftveisagens per fylke (MSIS), vaksinasjonsdekning (SYSVAK), reseptregisteret, dødsårsaker og folkehelseprofiler. Omtrent 400 tabeller.",
     status: "aktiv",
     url: "https://statistikk-data.fhi.no/api/open/v1/"
   },
@@ -455,9 +512,9 @@ const APIS: { name: string; owner: string; what: string; status: ApiStatus; url:
 
 function ApiOverview() {
   return (
-    <section className="hw-apis">
-      <h3>Oversikt over helse APIer</h3>
-      <p className="hw-muted">Kilder som er i bruk her, og kilder som kan bli egne widgets senere.</p>
+    <details className="hw-apis">
+      <summary>Om datakildene og andre helse APIer</summary>
+      <p className="hw-muted">Kilder som er i bruk her, og kilder som kan tas i bruk senere.</p>
       <div className="hw-api-grid">
         {APIS.map((a) => (
           <a key={a.name} className={`hw-api hw-api-${a.status}`} href={a.url} target="_blank" rel="noopener noreferrer">
@@ -470,6 +527,6 @@ function ApiOverview() {
           </a>
         ))}
       </div>
-    </section>
+    </details>
   );
 }
