@@ -163,7 +163,7 @@ export default function DiagnosisPage() {
 
   useEffect(() => {
     // Open the result straight away when the search is a single exact code.
-    setOpen(hits.length > 0 && hits[0].code.c.toLowerCase() === deferred.trim().toLowerCase() ? hits[0].code.c : null);
+    if (hits.length > 0 && hits[0].code.c.toLowerCase() === deferred.trim().toLowerCase()) setOpen(hits[0].code.c);
   }, [hits, deferred]);
 
   const pick = (code: string) => {
