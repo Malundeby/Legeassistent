@@ -30,7 +30,8 @@ import {
   type WidgetKind
 } from "@/lib/linkBoard";
 import { BOARD_BACKGROUNDS, backgroundById } from "@/lib/boardBackgrounds";
-import { renderMarkdown } from "@/lib/miniMarkdown";
+import { renderMarkdown, safeHref } from "@/lib/miniMarkdown";
+import { htmlToMarkdown } from "@/lib/htmlToMarkdown";
 import type { FeedItem } from "@/lib/feeds";
 import { ago, loadNews, sourceHue } from "@/lib/newsClient";
 import { defaultLinkBoxes } from "@/app/utils/toolHubLinks";
@@ -126,7 +127,69 @@ export default function LinkBoard() {
     return () => clearTimeout(t);
   }, [board, userId]);
 
-  const change = useCallback((fn: (b: Board) => Board) => setBoard((b) => (b ? fn(b) : b)), []);
+  // Undo history: earlier versions of the board. Quick changes in a row (typing,
+  // a drag) count as one step.
+  const past = useRef<Board[]>([]);
+  const future = useRef<Board[]>([]);
+  const lastStep = useRef(0);
+  const [, setHistoryTick] = useState(0);
+
+  const change = useCallback((fn: (b: Board) => Board) => {
+    setBoard((b) => {
+      if (!b) return b;
+      const next = fn(b);
+      if (next === b) return b;
+      const now = Date.now();
+      if (now - lastStep.current > 1000 && past.current[past.current.length - 1] !== b) {
+        past.current = [...past.current.slice(-49), b];
+      }
+      lastStep.current = now;
+      future.current = [];
+      return next;
+    });
+    setHistoryTick((t) => t + 1);
+  }, []);
+
+  const undo = useCallback(() => {
+    const prev = past.current[past.current.length - 1];
+    if (!prev) return;
+    past.current = past.current.slice(0, -1);
+    lastStep.current = 0;
+    setBoard((b) => {
+      if (b) future.current = [...future.current, b];
+      return prev;
+    });
+    setHistoryTick((t) => t + 1);
+  }, []);
+
+  const redo = useCallback(() => {
+    const next = future.current[future.current.length - 1];
+    if (!next) return;
+    future.current = future.current.slice(0, -1);
+    lastStep.current = 0;
+    setBoard((b) => {
+      if (b) past.current = [...past.current, b];
+      return next;
+    });
+    setHistoryTick((t) => t + 1);
+  }, []);
+
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl+Y redoes. Inside a text field the
+  // browser's own undo for the text is used instead.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest("input, textarea, select, [contenteditable='true'], [contenteditable='']") || t.isContentEditable)) return;
+      e.preventDefault();
+      if (k === "y" || e.shiftKey) redo();
+      else undo();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
   const changeWidget = useCallback(
     (id: string, fn: (w: BoardWidget) => BoardWidget) => change((b) => updateWidget(b, id, fn)),
     [change]
@@ -156,6 +219,20 @@ export default function LinkBoard() {
           {saveError && <span className="lb-error"> Kunne ikke lagre. Prøv igjen.</span>}
         </p>
         <div className="lb-bar-actions">
+          <button
+            type="button"
+            className="lb-btn"
+            onClick={undo}
+            disabled={past.current.length === 0}
+            title="Angre siste endring (Ctrl/Cmd+Z)"
+          >
+            ↶ Angre
+          </button>
+          {future.current.length > 0 && (
+            <button type="button" className="lb-btn" onClick={redo} title="Gjør om (Ctrl/Cmd+Shift+Z)">
+              ↷ Gjør om
+            </button>
+          )}
           <div className="lb-pop-anchor">
             <button type="button" className="lb-btn primary" onClick={() => setAddOpen(addOpen === "top" ? null : "top")} aria-expanded={addOpen === "top"}>
               + Widget
@@ -676,42 +753,79 @@ function LinksBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; 
   );
 }
 
-const MD_ACTIONS: { label: string; title: string; wrap?: [string, string]; line?: string }[] = [
-  { label: "B", title: "Fet", wrap: ["**", "**"] },
-  { label: "I", title: "Kursiv", wrap: ["*", "*"] },
-  { label: "U", title: "Understreket", wrap: ["__", "__"] },
-  { label: "H", title: "Overskrift", line: "# " },
-  { label: "•", title: "Punktliste", line: "- " },
-  { label: "1.", title: "Nummerert liste", line: "1. " },
-  { label: "🔗", title: "Lenke", wrap: ["[", "](https://)"] }
+type NoteAction = { label: string; title: string; run: (el: HTMLElement) => void };
+
+/** Which block the caret is in, for toggling headings. */
+function caretBlock(el: HTMLElement): string {
+  const sel = window.getSelection();
+  let n: Node | null = sel?.anchorNode ?? null;
+  while (n && n !== el) {
+    if (n.nodeType === 1 && /^(H[1-6]|DIV|P|LI)$/.test((n as Element).tagName)) return (n as Element).tagName;
+    n = n.parentNode;
+  }
+  return "";
+}
+
+const exec = (cmd: string, value?: string) => document.execCommand(cmd, false, value);
+
+const NOTE_ACTIONS: NoteAction[] = [
+  { label: "B", title: "Fet (Ctrl/Cmd+B)", run: () => exec("bold") },
+  { label: "I", title: "Kursiv (Ctrl/Cmd+I)", run: () => exec("italic") },
+  { label: "U", title: "Understreket (Ctrl/Cmd+U)", run: () => exec("underline") },
+  { label: "H", title: "Overskrift", run: (el) => exec("formatBlock", caretBlock(el).startsWith("H") ? "<div>" : "<h3>") },
+  { label: "•", title: "Punktliste", run: () => exec("insertUnorderedList") },
+  { label: "1.", title: "Nummerert liste", run: () => exec("insertOrderedList") },
+  {
+    label: "🔗",
+    title: "Lenke",
+    run: () => {
+      const sel = window.getSelection();
+      const raw = window.prompt("Lenkeadresse", "https://");
+      const href = raw ? safeHref(raw) : null;
+      if (!href) return;
+      if (sel && !sel.isCollapsed) exec("createLink", href);
+      else exec("insertHTML", `<a href="${href.replace(/"/g, "&quot;")}">${href.replace(/</g, "&lt;")}</a>&nbsp;`);
+    }
+  }
 ];
 
+/**
+ * Notes are edited in place with real formatting (bold shows as bold), and stored
+ * as the small Markdown subset in lib/miniMarkdown.ts. The browser's own undo
+ * (Ctrl/Cmd+Z) works while typing.
+ */
 function NotesBody({ tab, editing, setTab, onStartEdit }: { tab: BoardTab; editing: boolean; setTab: (fn: (t: BoardTab) => BoardTab) => void; onStartEdit: () => void }) {
-  const ref = useRef<HTMLTextAreaElement | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const lastText = useRef<string | null>(null);
   const html = useMemo(() => renderMarkdown(tab.text ?? ""), [tab.text]);
 
-  const apply = (a: (typeof MD_ACTIONS)[number]) => {
+  // Fill the editor when it opens, and again only if the text changed from outside (board undo).
+  useEffect(() => {
+    const el = ref.current;
+    if (!editing || !el) return;
+    if (lastText.current === (tab.text ?? "")) return;
+    el.innerHTML = renderMarkdown(tab.text ?? "");
+    lastText.current = tab.text ?? "";
+    if (document.activeElement !== el) {
+      el.focus();
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(false);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(r);
+    }
+  }, [editing, tab.text]);
+  useEffect(() => {
+    if (!editing) lastText.current = null;
+  }, [editing]);
+
+  const sync = () => {
     const el = ref.current;
     if (!el) return;
-    const v = el.value;
-    const s = el.selectionStart;
-    const e = el.selectionEnd;
-    let next: string;
-    let caret: number;
-    if (a.wrap) {
-      const sel = v.slice(s, e) || (a.label === "🔗" ? "tekst" : "");
-      next = v.slice(0, s) + a.wrap[0] + sel + a.wrap[1] + v.slice(e);
-      caret = s + a.wrap[0].length + sel.length;
-    } else {
-      const lineStart = v.lastIndexOf("\n", s - 1) + 1;
-      next = v.slice(0, lineStart) + a.line + v.slice(lineStart);
-      caret = e + a.line!.length;
-    }
-    setTab((t) => ({ ...t, text: next }));
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(caret, caret);
-    });
+    const text = htmlToMarkdown(el);
+    lastText.current = text;
+    setTab((t) => (t.text === text ? t : { ...t, text }));
   };
 
   if (!editing) {
@@ -724,20 +838,46 @@ function NotesBody({ tab, editing, setTab, onStartEdit }: { tab: BoardTab; editi
   return (
     <div className="lb-edit">
       <div className="lb-md-tools">
-        {MD_ACTIONS.map((a) => (
-          <button key={a.title} type="button" title={a.title} aria-label={a.title} onMouseDown={(e) => e.preventDefault()} onClick={() => apply(a)}>
+        {NOTE_ACTIONS.map((a) => (
+          <button
+            key={a.title}
+            type="button"
+            title={a.title}
+            aria-label={a.title}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const el = ref.current;
+              if (!el) return;
+              el.focus();
+              a.run(el);
+              sync();
+            }}
+          >
             {a.label}
           </button>
         ))}
       </div>
-      <textarea
+      <div
         ref={ref}
-        className="lb-note-input"
-        value={tab.text ?? ""}
-        onChange={(e) => setTab((t) => ({ ...t, text: e.target.value }))}
-        rows={Math.min(18, Math.max(5, (tab.text ?? "").split("\n").length + 1))}
-        placeholder={"# Overskrift\n**fet**, *kursiv*, - punkt\nLim inn lenker, de blir klikkbare."}
-        autoFocus
+        className="lb-note-view lb-note-editor"
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Notat"
+        data-placeholder="Skriv her. Ctrl/Cmd+B gir fet, Ctrl/Cmd+I kursiv."
+        onInput={sync}
+        onBlur={sync}
+        onPaste={(e) => {
+          // Paste as plain text, so styles from web pages and Word don't come along.
+          e.preventDefault();
+          exec("insertText", e.clipboardData.getData("text/plain"));
+        }}
+        onClick={(e) => {
+          // Ctrl/Cmd+click opens a link while editing.
+          const a = (e.target as HTMLElement).closest("a");
+          if (a && (e.metaKey || e.ctrlKey)) window.open(a.href, "_blank", "noopener");
+        }}
       />
     </div>
   );
