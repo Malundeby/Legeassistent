@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { buildIndex, search, type IcpcCode, type IcpcData, type IcpcIndex } from "@/lib/icpcSearch";
+import { buildIndex, icpcKind, KIND_TAG, search, type IcpcCode, type IcpcData, type IcpcIndex } from "@/lib/icpcSearch";
 import { favoriteGroups, groupNames, topUsed, withCopy, withGroup, withRenamedGroup, withStar, MAX_GROUP, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
 import { countIcpcCopy, loadIcpcUsage, renameIcpcGroup, saveIcpcGroup, saveIcpcStar } from "@/app/utils/icpcUsageStore";
 import { useProfile } from "./useProfile";
@@ -13,7 +13,6 @@ import "./Diagnoser.css";
  * extended term set) is loaded once and searched in the browser.
  */
 
-const KIND_LABEL: Record<IcpcCode["k"], string> = { d: "Sykdom", s: "Symptom/plage", p: "Prosess" };
 const EXAMPLES = ["forkjølelse", "svie ved vannlating", "hælspore", "diabetis", "lumbago", "R74"];
 
 let cached: Promise<IcpcIndex> | null = null;
@@ -277,9 +276,11 @@ function CodeRow({
       >
         <span className={`dg-code dg-${c.k}`}>{c.c}</span>
         <span className="dg-title">
-          <strong>{c.t}</strong>
+          <strong>
+            {c.t} <span className={`dg-tag dg-tag-${icpcKind(c.c)}`}>[{KIND_TAG[icpcKind(c.c)]}]</span>
+          </strong>
           <small>
-            {KIND_LABEL[c.k]} · {chapter(c)}
+            {chapter(c)}
             {via && <> · treff: «{via}»</>}
             {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
           </small>
