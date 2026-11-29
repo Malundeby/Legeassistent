@@ -480,6 +480,35 @@
 .lb-links a:hover {
   background: rgba(var(--shade-rgb), 0.07);
 }
+/* Links to RELIS and Koble: a search button, and a field under the link */
+.lb-link-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.lb-link-search > a {
+  flex: 1;
+  min-width: 0;
+}
+.lb-link-search-btn {
+  flex: none;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.lb-link-search-btn:hover,
+.lb-link-search-btn.on {
+  opacity: 1;
+  background: rgba(var(--shade-rgb), 0.07);
+}
+.lb-link-search > .lb-search {
+  flex-basis: 100%;
+  margin: 4px 0 6px;
+}
 .lb-links a span {
   min-width: 0;
   overflow: hidden;

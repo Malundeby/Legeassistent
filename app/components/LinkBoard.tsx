@@ -19,6 +19,7 @@ import {
   moveWidget,
   newId,
   newWidget,
+  engineForLink,
   searchEngine,
   searchUrl,
   setColumns,
@@ -63,12 +64,13 @@ const COLORS: Record<WidgetColor, { label: string; rgb: string; text?: string }>
   mork: { label: "Mørk", rgb: "44, 52, 64", text: "#f3f5f8" }
 };
 
-const KIND_LABELS: { kind: WidgetKind; label: string; hint: string; icon: string }[] = [
+const KIND_LABELS: { kind: WidgetKind; label: string; hint: string; icon: string; engine?: string }[] = [
   { kind: "links", label: "Lenker", hint: "En liste med lenker, med faner om du vil", icon: "🔗" },
   { kind: "notes", label: "Notater", hint: "Tekst med overskrifter, lister og lenker", icon: "📝" },
   { kind: "todo", label: "Oppgaver", hint: "En enkel huskeliste", icon: "☑️" },
   { kind: "rss", label: "Nyheter", hint: "Siste saker fra Tidsskriftet, FHI og Helsedirektoratet", icon: "📰" },
-  { kind: "search", label: "Søk i RELIS", hint: "Søk i RELIS sine spørsmål og svar om legemidler", icon: "🔎" }
+  { kind: "search", engine: "relis", label: "Søk i RELIS", hint: "Søk i RELIS sine spørsmål og svar om legemidler", icon: "🔎" },
+  { kind: "search", engine: "koble", label: "Søk i Koble", hint: "Søk etter legemidler til barn i Koble", icon: "🧒" }
 ];
 
 type DropTarget = { column: number; beforeId: string | null };
@@ -201,9 +203,9 @@ export default function LinkBoard() {
     [change]
   );
 
-  const addWidget = (kind: WidgetKind, column?: number) => {
+  const addWidget = (kind: WidgetKind, column?: number, engine?: string) => {
     if (!board) return;
-    const w = newWidget(kind, column ?? shortestColumn(board));
+    const w = newWidget(kind, column ?? shortestColumn(board), engine);
     change((b) => ({ ...b, widgets: [...b.widgets, w] }));
     if (kind !== "rss" && kind !== "todo" && kind !== "search") setEditing(w.id);
     setAddOpen(null);
@@ -243,7 +245,7 @@ export default function LinkBoard() {
             <button type="button" className="lb-btn primary" onClick={() => setAddOpen(addOpen === "top" ? null : "top")} aria-expanded={addOpen === "top"}>
               + Widget
             </button>
-            {addOpen === "top" && <AddMenu onPick={(k) => addWidget(k)} onClose={() => setAddOpen(null)} />}
+            {addOpen === "top" && <AddMenu onPick={(k, e) => addWidget(k, undefined, e)} onClose={() => setAddOpen(null)} />}
           </div>
           <div className="lb-pop-anchor">
             <button type="button" className="lb-btn" onClick={() => setSettingsOpen((o) => !o)} aria-expanded={settingsOpen}>
@@ -302,7 +304,7 @@ export default function LinkBoard() {
                 <button type="button" className="lb-add-col" onClick={() => setAddOpen(addOpen === col ? null : col)} aria-label="Legg til widget i kolonnen">
                   +
                 </button>
-                {addOpen === col && <AddMenu onPick={(k) => addWidget(k, col)} onClose={() => setAddOpen(null)} />}
+                {addOpen === col && <AddMenu onPick={(k, e) => addWidget(k, col, e)} onClose={() => setAddOpen(null)} />}
               </div>
             </div>
           );
@@ -331,12 +333,12 @@ function useOutside(onClose: () => void) {
   return ref;
 }
 
-function AddMenu({ onPick, onClose }: { onPick: (k: WidgetKind) => void; onClose: () => void }) {
+function AddMenu({ onPick, onClose }: { onPick: (k: WidgetKind, engine?: string) => void; onClose: () => void }) {
   const ref = useOutside(onClose);
   return (
     <div className="lb-pop" ref={ref} role="menu">
       {KIND_LABELS.map((k) => (
-        <button key={k.kind} type="button" role="menuitem" className="lb-pop-item" onClick={() => onPick(k.kind)}>
+        <button key={k.engine ?? k.kind} type="button" role="menuitem" className="lb-pop-item" onClick={() => onPick(k.kind, k.engine)}>
           <span className="lb-pop-icon" aria-hidden="true">{k.icon}</span>
           <span>
             <strong>{k.label}</strong>
@@ -527,6 +529,7 @@ function WidgetCard({
                 onAddTab={() => {
                   const t = emptyTab(w.kind, `Fane ${w.tabs.length + 1}`);
                   if (w.kind === "rss") t.feeds = [BUILTIN_FEEDS[0].url];
+                  if (w.kind === "search") t.engine = tab.engine;
                   change((x) => ({
                     ...x,
                     collapsed: false,
@@ -748,6 +751,7 @@ function LinksBody({
   view: LinkView;
 }) {
   const links = tab.links ?? [];
+  const [searchOpen, setSearchOpen] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [err, setErr] = useState("");
@@ -791,14 +795,31 @@ function LinksBody({
     }
     return (
       <ul className="lb-links">
-        {links.map((l) => (
-          <li key={l.id}>
-            <a href={isPdfUrl(l.url) ? skjemaHref(l.url, l.title) : l.url} target="_blank" rel="noopener noreferrer" title={l.url}>
-              <Favicon url={l.url} />
-              <span>{l.title}</span>
-            </a>
-          </li>
-        ))}
+        {links.map((l) => {
+          const engine = engineForLink(l.url);
+          const open = searchOpen === l.id;
+          return (
+            <li key={l.id} className={engine ? "lb-link-search" : undefined}>
+              <a href={isPdfUrl(l.url) ? skjemaHref(l.url, l.title) : l.url} target="_blank" rel="noopener noreferrer" title={l.url}>
+                <Favicon url={l.url} />
+                <span>{l.title}</span>
+              </a>
+              {engine && (
+                <button
+                  type="button"
+                  className={`lb-link-search-btn${open ? " on" : ""}`}
+                  onClick={() => setSearchOpen(open ? null : l.id)}
+                  aria-expanded={open}
+                  aria-label={`Søk i ${engine.name}`}
+                  title={`Søk i ${engine.name}`}
+                >
+                  🔎
+                </button>
+              )}
+              {engine && open && <SearchBody tab={{ id: l.id, name: "", engine: engine.id }} autoFocus />}
+            </li>
+          );
+        })}
       </ul>
     );
   }
@@ -1097,7 +1118,7 @@ function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) =
 }
 
 /** A search box that opens the search on the site itself (RELIS), in a new tab. */
-function SearchBody({ tab }: { tab: BoardTab }) {
+function SearchBody({ tab, autoFocus = false }: { tab: BoardTab; autoFocus?: boolean }) {
   const engine = searchEngine(tab.engine);
   const [q, setQ] = useState("");
   return (
@@ -1118,6 +1139,7 @@ function SearchBody({ tab }: { tab: BoardTab }) {
         placeholder={engine.placeholder}
         aria-label={`Søk i ${engine.name}`}
         enterKeyHint="search"
+        autoFocus={autoFocus}
       />
       <button type="submit" disabled={!q.trim()}>
         Søk
