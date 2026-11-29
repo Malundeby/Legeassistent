@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanGroup, cleanUsage, favoriteGroups, favorites, groupNames, isIcpcCode, topUsed, withCopy, withGroup, withRenamedGroup, withStar, withoutCopies } from "./icpcUsage";
+import { cleanGroup, cleanUsage, favoriteGroups, favorites, groupNames, isIcpcCode, topUsed, withCopy, withGroup, withRenamedGroup, withStar, withoutCopies, cleanTags, withTags, tagMatches } from "./icpcUsage";
 
 describe("ICPC-2 favourites and copy counts", () => {
   it("accepts only real code shapes", () => {
@@ -17,7 +17,7 @@ describe("ICPC-2 favourites and copy counts", () => {
       null
     ]);
     expect([...m.keys()]).toEqual(["R74", "L84"]);
-    expect(m.get("L84")).toEqual({ code: "L84", starred: false, copies: 0, lastCopiedAt: null, group: null });
+    expect(m.get("L84")).toEqual({ code: "L84", starred: false, copies: 0, lastCopiedAt: null, group: null, tags: [] });
     expect(cleanUsage("nope").size).toBe(0);
   });
 
@@ -80,5 +80,22 @@ describe("ICPC-2 favourites and copy counts", () => {
     m = withoutCopies(m);
     expect(topUsed(m)).toEqual([]);
     expect(m.get("R74")).toMatchObject({ starred: true, group: "Luftveier", copies: 0 });
+  });
+
+  it("keeps the user's keywords and finds codes by them", () => {
+    expect(cleanTags(" Førerkort, attest ,førerkort,, ")).toEqual(["Førerkort", "attest"]);
+    expect(cleanTags(["a".repeat(40)])[0]).toHaveLength(24);
+    expect(cleanTags(Array.from({ length: 12 }, (_, i) => `t${i}`))).toHaveLength(8);
+    expect(cleanTags(42)).toEqual([]);
+
+    let m = withTags(cleanUsage([]), "T90", "førerkort, diabetes");
+    m = withTags(m, "N88", ["Førerkort"]);
+    m = withTags(m, "K86", "blodtrykk");
+    expect(m.get("T90")).toMatchObject({ starred: true, tags: ["førerkort", "diabetes"] });
+    expect(tagMatches(m, "fører").map((x) => x.code)).toEqual(["N88", "T90"]);
+    expect(tagMatches(m, "forerkort")).toEqual([]);
+    expect(tagMatches(m, "blod")).toEqual([{ code: "K86", tag: "blodtrykk" }]);
+    expect(tagMatches(withStar(m, "K86", false), "blod")).toEqual([]);
+    expect(tagMatches(m, " ")).toEqual([]);
   });
 });
