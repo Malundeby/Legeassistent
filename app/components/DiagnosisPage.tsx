@@ -2,8 +2,8 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildIndex, icpcKind, KIND_TAG, search, type IcpcCode, type IcpcData, type IcpcIndex } from "@/lib/icpcSearch";
-import { favoriteGroups, groupNames, topUsed, withCopy, withGroup, withRenamedGroup, withStar, withoutCopies, MAX_GROUP, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
-import { countIcpcCopy, loadIcpcUsage, renameIcpcGroup, resetIcpcCopies, saveIcpcGroup, saveIcpcStar } from "@/app/utils/icpcUsageStore";
+import { favoriteGroups, groupNames, topUsed, withCopy, withGroup, withRenamedGroup, withStar, withoutCopies, withTags, tagMatches, MAX_GROUP, MAX_TAG, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
+import { countIcpcCopy, loadIcpcUsage, renameIcpcGroup, resetIcpcCopies, saveIcpcTags, saveIcpcGroup, saveIcpcStar } from "@/app/utils/icpcUsageStore";
 import { useProfile } from "./useProfile";
 import "./Diagnoser.css";
 
@@ -163,6 +163,7 @@ function Details({ c, onPick }: { c: IcpcCode; onPick: (code: string) => void })
 
 const NEW_GROUP = "__ny__";
 const NO_GROUP = "__uten__";
+const NO_TAGS: string[] = [];
 const FOLD_KEY = "dg-favoritt-grupper-skjult";
 
 /** Choose a favourite group for one code, or make a new one. */
@@ -229,6 +230,33 @@ function GroupPicker({
   );
 }
 
+/** The user's own keywords for one code, typed comma separated and saved when the field is left. */
+function TagEditor({ code, tags, onSave }: { code: string; tags: string[]; onSave: (code: string, text: string) => void }) {
+  const [text, setText] = useState(tags.join(", "));
+  useEffect(() => setText(tags.join(", ")), [tags]);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const save = () => {
+    if (text.trim() !== tags.join(", ")) onSave(code, text);
+  };
+  return (
+    <input
+      className="dg-kw-input"
+      value={text}
+      maxLength={MAX_TAG * 8 + 20}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+      onClick={stop}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") setText(tags.join(", "));
+      }}
+      placeholder="Stikkord, f.eks. førerkort"
+      aria-label={`Stikkord for ${code}, skilt med komma`}
+    />
+  );
+}
+
 function CodeRow({
   c,
   via,
@@ -241,7 +269,8 @@ function CodeRow({
   onStar,
   onCopied,
   onPick,
-  extra
+  extra,
+  tagsOf
 }: {
   c: IcpcCode;
   via?: string;
@@ -256,7 +285,10 @@ function CodeRow({
   onPick: (code: string) => void;
   /** Shown before the star, e.g. the group picker. */
   extra?: ReactNode;
+  /** The user's keywords for a code, shown after the name. */
+  tagsOf: (code: string) => string[];
 }) {
+  const tags = tagsOf(c.c);
   const key = `${list}:${c.c}`;
   const isOpen = open === key;
   const toggle = () => setOpen(isOpen ? null : key);
@@ -280,6 +312,11 @@ function CodeRow({
         <span className="dg-title">
           <strong>
             {c.t} <span className={`dg-tag dg-tag-${icpcKind(c.c)}`}>[{KIND_TAG[icpcKind(c.c)]}]</span>
+            {tags.map((t) => (
+              <span key={t} className="dg-kw">
+                {t}
+              </span>
+            ))}
           </strong>
           <small>
             {chapter(c)}
@@ -336,6 +373,17 @@ export default function DiagnosisPage() {
   }, [userId]);
 
   const byCode = useMemo(() => new Map(index?.data.codes.map((c) => [c.c, c]) ?? []), [index]);
+
+  // The user's own keywords match first, then the code register.
+  const allHits = useMemo(() => {
+    const mine = tagMatches(usage, deferred).flatMap(({ code, tag }) => {
+      const c = byCode.get(code);
+      return c ? [{ code: c, score: Infinity, via: `ditt stikkord «${tag}»` }] : [];
+    });
+    if (mine.length === 0) return hits;
+    const seen = new Set(mine.map((h) => h.code.c));
+    return [...mine, ...hits.filter((h) => !seen.has(h.code.c))].slice(0, 30);
+  }, [usage, deferred, byCode, hits]);
   const favGroups = useMemo(
     () => favoriteGroups(usage).map((g) => ({ name: g.name, codes: g.codes.flatMap((c) => byCode.get(c) ?? []) })),
     [usage, byCode]
@@ -397,6 +445,19 @@ export default function DiagnosisPage() {
     [userId, usage]
   );
 
+  const setTags = useCallback(
+    (code: string, text: string) => {
+      if (!userId) return;
+      const before = usage;
+      const next = withTags(usage, code, text);
+      setUsage(next);
+      saveIcpcTags(userId, code, next.get(code)!.tags).then((err) => {
+        if (err) setUsage(before);
+      });
+    },
+    [userId, usage]
+  );
+
   const renameGroup = useCallback(
     (from: string) => {
       if (!userId) return;
@@ -437,6 +498,7 @@ export default function DiagnosisPage() {
     setOpen,
     chapter: (c: IcpcCode) => index?.data.chapters[c.c[0]] ?? "",
     starred: (code: string) => usage.get(code)?.starred === true,
+    tagsOf: (code: string) => usage.get(code)?.tags ?? NO_TAGS,
     onStar: user ? toggleStar : undefined,
     onCopied: copied,
     onPick: pick
@@ -463,7 +525,7 @@ export default function DiagnosisPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && hits[0]) setOpen(`s:${hits[0].code.c}`);
+            if (e.key === "Enter" && allHits[0]) setOpen(`s:${allHits[0].code.c}`);
             if (e.key === "Escape") setQuery("");
           }}
           placeholder="F.eks. forkjølelse, svie ved vannlating, L84"
@@ -486,7 +548,7 @@ export default function DiagnosisPage() {
                   <h3>★ Favoritter</h3>
                   {favCount > 0 && (
                     <button type="button" className="dg-more" onClick={() => setArranging((v) => !v)} aria-pressed={arranging}>
-                      {arranging ? "Ferdig" : "Ordne i grupper"}
+                      {arranging ? "Ferdig" : "Grupper og stikkord"}
                     </button>
                   )}
                 </div>
@@ -524,7 +586,14 @@ export default function DiagnosisPage() {
                               key={c.c}
                               c={c}
                               {...rowProps("f")}
-                              extra={arranging ? <GroupPicker code={c.c} value={g.name} groups={groups} onChange={setGroup} /> : undefined}
+                              extra={
+                                arranging ? (
+                                  <span className="dg-arrange">
+                                    <TagEditor code={c.c} tags={usage.get(c.c)?.tags ?? NO_TAGS} onSave={setTags} />
+                                    <GroupPicker code={c.c} value={g.name} groups={groups} onChange={setGroup} />
+                                  </span>
+                                ) : undefined
+                              }
                             />
                           ))}
                         </ul>
@@ -533,7 +602,7 @@ export default function DiagnosisPage() {
                   ))
                 )}
                 {arranging && favCount > 0 && (
-                  <p className="dg-muted">Velg gruppe for hver kode. En gruppe forsvinner når den ikke har flere koder.</p>
+                  <p className="dg-muted">Skriv stikkord skilt med komma, og velg gruppe for hver kode. En gruppe forsvinner når den ikke har flere koder. Du kan søke på stikkordene dine.</p>
                 )}
               </section>
               <section className="dg-group">
@@ -580,11 +649,11 @@ export default function DiagnosisPage() {
         </>
       )}
 
-      {index && query.trim() && hits.length === 0 && <p className="dg-muted">Ingen koder passer. Prøv et annet ord eller et synonym.</p>}
+      {index && query.trim() && allHits.length === 0 && <p className="dg-muted">Ingen koder passer. Prøv et annet ord eller et synonym.</p>}
 
-      {index && query.trim() && hits.length > 0 && (
+      {index && query.trim() && allHits.length > 0 && (
         <ul className="dg-list">
-          {hits.map(({ code: c, via }) => (
+          {allHits.map(({ code: c, via }) => (
             <CodeRow key={c.c} c={c} via={via} {...rowProps("s")} />
           ))}
         </ul>

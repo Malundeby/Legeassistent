@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { cleanGroup, cleanUsage, isIcpcCode, type IcpcUsage } from "@/lib/icpcUsage";
+import { cleanGroup, cleanTags, cleanUsage, isIcpcCode, type IcpcUsage } from "@/lib/icpcUsage";
 
 /**
  * The signed-in user's starred ICPC-2 codes and copy counts in public.user_icpc
@@ -9,7 +9,7 @@ import { cleanGroup, cleanUsage, isIcpcCode, type IcpcUsage } from "@/lib/icpcUs
 export async function loadIcpcUsage(userId: string): Promise<Map<string, IcpcUsage>> {
   const { data, error } = await createClient()
     .from("user_icpc")
-    .select("code, starred, copies, last_copied_at, grp")
+    .select("code, starred, copies, last_copied_at, grp, tags")
     .eq("user_id", userId);
   return error ? new Map() : cleanUsage(data);
 }
@@ -54,5 +54,14 @@ export async function resetIcpcCopies(userId: string): Promise<string | null> {
     .update({ copies: 0, last_copied_at: null, updated_at: new Date().toISOString() })
     .eq("user_id", userId)
     .gt("copies", 0);
+  return error ? error.message : null;
+}
+
+/** Replace a code's keywords. This also stars it. */
+export async function saveIcpcTags(userId: string, code: string, tags: string[]): Promise<string | null> {
+  if (!isIcpcCode(code)) return "Ugyldig kode";
+  const { error } = await createClient()
+    .from("user_icpc")
+    .upsert({ user_id: userId, code, starred: true, tags: cleanTags(tags), updated_at: new Date().toISOString() }, { onConflict: "user_id,code" });
   return error ? error.message : null;
 }

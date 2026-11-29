@@ -11,6 +11,24 @@ export interface IcpcUsage {
   lastCopiedAt: string | null;
   /** Favourite group, e.g. "Luftveier". */
   group: string | null;
+  /** The user's own keywords, e.g. ["førerkort"]. */
+  tags: string[];
+}
+
+export const MAX_TAGS = 8;
+export const MAX_TAG = 24;
+
+/** Keywords from a list or a comma separated text: trimmed, at most 24 characters, no duplicates, at most 8. */
+export function cleanTags(v: unknown): string[] {
+  const raw = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,;]/) : [];
+  const out: string[] = [];
+  for (const t of raw) {
+    if (typeof t !== "string") continue;
+    const tag = t.replace(/\s+/g, " ").trim().slice(0, MAX_TAG).trim();
+    if (tag && !out.some((o) => o.toLowerCase() === tag.toLowerCase())) out.push(tag);
+    if (out.length === MAX_TAGS) break;
+  }
+  return out;
 }
 
 export const MAX_GROUP = 40;
@@ -41,7 +59,8 @@ export function cleanUsage(rows: unknown): Map<string, IcpcUsage> {
       starred: row.starred === true,
       copies,
       lastCopiedAt: typeof row.last_copied_at === "string" ? row.last_copied_at : null,
-      group: cleanGroup(row.grp)
+      group: cleanGroup(row.grp),
+      tags: cleanTags(row.tags)
     });
   }
   return out;
@@ -63,7 +82,7 @@ export function topUsed(usage: Map<string, IcpcUsage>, n = TOP_USED): IcpcUsage[
     .slice(0, n);
 }
 
-const blank = (code: string): IcpcUsage => ({ code, starred: false, copies: 0, lastCopiedAt: null, group: null });
+const blank = (code: string): IcpcUsage => ({ code, starred: false, copies: 0, lastCopiedAt: null, group: null, tags: [] });
 
 /** A new map with the star turned on or off, for updating the screen before the save is done. */
 export function withStar(usage: Map<string, IcpcUsage>, code: string, starred: boolean): Map<string, IcpcUsage> {
@@ -132,4 +151,30 @@ export function withoutCopies(usage: Map<string, IcpcUsage>): Map<string, IcpcUs
   const next = new Map<string, IcpcUsage>();
   for (const [code, u] of usage) next.set(code, { ...u, copies: 0, lastCopiedAt: null });
   return next;
+}
+
+/** A new map with the code's keywords replaced. Giving a code keywords also stars it. */
+export function withTags(usage: Map<string, IcpcUsage>, code: string, tags: unknown): Map<string, IcpcUsage> {
+  const next = new Map(usage);
+  const cur = next.get(code) ?? blank(code);
+  next.set(code, { ...cur, starred: true, tags: cleanTags(tags) });
+  return next;
+}
+
+const foldTag = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+
+/** Starred codes with a keyword that starts with every word of the query, and the keyword that matched. */
+export function tagMatches(usage: Map<string, IcpcUsage>, query: string): { code: string; tag: string }[] {
+  const words = foldTag(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const out: { code: string; tag: string }[] = [];
+  for (const u of usage.values()) {
+    if (!u.starred) continue;
+    const tag = u.tags.find((t) => {
+      const tw = foldTag(t).split(/\s+/);
+      return words.every((w) => tw.some((x) => x.startsWith(w)));
+    });
+    if (tag) out.push({ code: u.code, tag });
+  }
+  return out.sort((a, b) => a.code.localeCompare(b.code));
 }
