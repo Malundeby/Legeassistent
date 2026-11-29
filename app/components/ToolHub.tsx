@@ -14,6 +14,7 @@ const DatePickerField = dynamic(() => import("./DatePickerField"), {
   loading: () => <span className="date-picker-loading" aria-hidden />
 });
 const HealthWidgets = dynamic(() => import("./HealthWidgets"), { loading: tabLoading });
+const NewsPage = dynamic(() => import("./NewsPage"), { loading: tabLoading });
 const Telefonrad = dynamic(() => import("./Telefonrad"), { loading: tabLoading });
 const Kasuistikker = dynamic(() => import("./Kasuistikker"), { loading: tabLoading });
 const Frasekatalog = dynamic(() => import("./fraser/Frasekatalog"), { loading: tabLoading });
@@ -60,12 +61,13 @@ import { skjemaHref } from "@/app/utils/pdfSkjema";
 import { useProfile } from "./useProfile";
 import { KASUISTIKKER, KASUISTIKK_SECTIONS } from "@/app/utils/kasuistikker";
 
-type TabKey = "tools" | "guides" | "widgets" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser";
+type TabKey = "tools" | "guides" | "news" | "widgets" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser";
 
 const tabs: Record<TabKey, string> = {
   tools: "Kalkulatorer",
   guides: "Lenker",
-  widgets: "Nyheter og tall",
+  news: "Nyheter",
+  widgets: "Helsetall",
   resources: "Verktøy",
   patientinfo: "Pasient\u00ADinformasjon",
   overviews: "Oversikter",
@@ -77,7 +79,8 @@ const tabs: Record<TabKey, string> = {
 /** Tab names in the address (/?fane=widgets), so a reload or a shared link opens the same tab. */
 const tabSlugs: Record<TabKey, string> = {
   guides: "lenker",
-  widgets: "nyheter",
+  news: "nyheter",
+  widgets: "helsetall",
   tools: "kalkulatorer",
   resources: "verktoy",
   patientinfo: "pasientinformasjon",
@@ -88,7 +91,7 @@ const tabSlugs: Record<TabKey, string> = {
   fraser: "fraser"
 };
 
-const tabOrder: TabKey[] = ["guides", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
+const tabOrder: TabKey[] = ["guides", "news", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
 
 interface ResourceCardVariant {
   label: string;
@@ -698,8 +701,8 @@ export default function ToolHub(
   useEffect(() => {
     if (initialTab || window.location.pathname !== "/") return;
     const slug = new URLSearchParams(window.location.search).get("fane");
-    // "widgets" was the tab's name before it became Nyheter og tall.
-    const wanted = slug === "widgets" ? "nyheter" : slug;
+    // "widgets" was the old name of the Helsetall tab.
+    const wanted = slug === "widgets" ? "helsetall" : slug;
     const key = (Object.keys(tabSlugs) as TabKey[]).find((k) => tabSlugs[k] === wanted);
     if (key) setActiveTab(key);
     tabFromUrlRead.current = true;
@@ -3531,6 +3534,8 @@ export default function ToolHub(
       )}
 
       {activeTab === "guides" && <LinkBoard />}
+
+      {activeTab === "news" && <NewsPage />}
 
       {activeTab === "widgets" && <HealthWidgets />}
 

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// The old widget page is now the Lenker tab; /widgets opens Nyheter og tall.
+// The old widget page is now the Lenker tab; /widgets opens Helsetall.
 export default function WidgetsPage() {
-  redirect("/?fane=nyheter");
+  redirect("/?fane=helsetall");
 }
