@@ -15,6 +15,7 @@ const DatePickerField = dynamic(() => import("./DatePickerField"), {
 });
 const HealthWidgets = dynamic(() => import("./HealthWidgets"), { loading: tabLoading });
 const NewsPage = dynamic(() => import("./NewsPage"), { loading: tabLoading });
+const DiagnosisPage = dynamic(() => import("./DiagnosisPage"), { loading: tabLoading });
 const Telefonrad = dynamic(() => import("./Telefonrad"), { loading: tabLoading });
 const Kasuistikker = dynamic(() => import("./Kasuistikker"), { loading: tabLoading });
 const Frasekatalog = dynamic(() => import("./fraser/Frasekatalog"), { loading: tabLoading });
@@ -61,11 +62,12 @@ import { skjemaHref } from "@/app/utils/pdfSkjema";
 import { useProfile } from "./useProfile";
 import { KASUISTIKKER, KASUISTIKK_SECTIONS } from "@/app/utils/kasuistikker";
 
-type TabKey = "tools" | "guides" | "news" | "widgets" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser";
+type TabKey = "tools" | "guides" | "diagnoses" | "news" | "widgets" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser";
 
 const tabs: Record<TabKey, string> = {
   tools: "Kalkulatorer",
   guides: "Lenker",
+  diagnoses: "Diagnoser",
   news: "Nyheter",
   widgets: "Helsetall",
   resources: "Verktøy",
@@ -79,6 +81,7 @@ const tabs: Record<TabKey, string> = {
 /** Tab names in the address (/?fane=widgets), so a reload or a shared link opens the same tab. */
 const tabSlugs: Record<TabKey, string> = {
   guides: "lenker",
+  diagnoses: "diagnoser",
   news: "nyheter",
   widgets: "helsetall",
   tools: "kalkulatorer",
@@ -91,7 +94,7 @@ const tabSlugs: Record<TabKey, string> = {
   fraser: "fraser"
 };
 
-const tabOrder: TabKey[] = ["guides", "news", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
+const tabOrder: TabKey[] = ["guides", "diagnoses", "news", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
 
 interface ResourceCardVariant {
   label: string;
@@ -3536,6 +3539,7 @@ export default function ToolHub(
       {activeTab === "guides" && <LinkBoard />}
 
       {activeTab === "news" && <NewsPage />}
+      {activeTab === "diagnoses" && <DiagnosisPage />}
 
       {activeTab === "widgets" && <HealthWidgets />}
 
