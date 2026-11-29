@@ -41,8 +41,7 @@ export default async function AdminNyheterPage() {
       <h2>Nyhetsforslag</h2>
       <p style={{ color: "var(--muted)", maxWidth: 760 }}>
         Saker fra de siste {MAX_AGE_DAYS} dagene, skåret etter relevans for fastleger. Kilde, ord i tittel og ingress og alder
-        gir poeng. Saker med {SUGGEST_AT} poeng eller mer foreslås øverst. Det du publiserer, vises under «Utvalgt for
-        fastleger» på Nyheter.
+        gir poeng. Saker med {SUGGEST_AT} poeng eller mer foreslås øverst. Bare det du publiserer, vises på Nyheter.
       </p>
       {error && (
         <p className="calc-card" style={{ color: "#b42318" }}>

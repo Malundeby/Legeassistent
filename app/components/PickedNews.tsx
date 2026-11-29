@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { ago, sourceHue } from "@/lib/newsClient";
 
 /**
- * "Utvalgt for fastleger": news the admin picked from the scored suggestions
- * in /admin/nyheter. Hidden when nothing is picked.
+ * The Nyheter tab: news the admin approved from the scored suggestions in
+ * /admin/nyheter. Nothing else is shown.
  */
 
 interface Pick {
@@ -20,28 +20,25 @@ interface Pick {
 }
 
 export default function PickedNews() {
-  const [items, setItems] = useState<Pick[]>([]);
+  const [items, setItems] = useState<Pick[] | null>(null);
 
   useEffect(() => {
     let alive = true;
     fetch("/api/nyheter/utvalgt")
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .then((j) => alive && setItems(Array.isArray(j?.items) ? j.items : []))
-      .catch(() => {});
+      .catch(() => alive && setItems([]));
     return () => {
       alive = false;
     };
   }, []);
 
-  if (items.length === 0) return null;
-
   return (
-    <section className="nf nf-picked" aria-label="Utvalgt for fastleger">
-      <div className="nf-head">
-        <h3>Utvalgt for fastleger</h3>
-      </div>
+    <section className="nf nf-picked" aria-label="Nyheter for fastleger" aria-busy={items === null}>
+      {items === null && <p className="hw-muted">Henter nyheter …</p>}
+      {items?.length === 0 && <p className="hw-muted">Ingen nyheter er publisert ennå.</p>}
       <ul className="nf-list">
-        {items.map((i) => (
+        {(items ?? []).map((i) => (
           <li key={i.link}>
             <div className="nf-item-meta">
               <span className="lb-src" style={{ ["--src-h" as string]: String(sourceHue(i.source)) }}>

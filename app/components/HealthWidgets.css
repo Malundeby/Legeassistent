@@ -548,7 +548,6 @@
 .nf-picked {
   max-width: 980px;
   margin-bottom: 14px;
-  border-left: 4px solid var(--primary);
 }
 .nf-cat {
   font-size: 12px;
