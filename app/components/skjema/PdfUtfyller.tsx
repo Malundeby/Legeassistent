@@ -10,6 +10,8 @@ import {
   PEN_WIDTH,
   drawingBounds,
   drawingPath,
+  drawingInkPath,
+  isPenStyle,
   inkHex,
   inkRgb,
   isImageSignature,
@@ -23,6 +25,7 @@ import {
 import SignatureUpload, { SIGUP_CSS, SignatureImageView, coloredSignaturePng } from "@/app/components/SignatureUpload";
 import SignaturePad, { InkPicker, SIGPAD_CSS } from "@/app/components/SignaturePad";
 import StampView, { STAMP, STAMP_CSS } from "@/app/components/StampView";
+import { stampPng, stampSizePt } from "@/lib/stampImage";
 import { loadDrawnSignature, saveDrawnSignature } from "@/app/utils/signatureStore";
 import {
   findLabels,
@@ -65,7 +68,7 @@ interface Mark {
 type Quick = "navn" | "signatur" | "dato" | "telefon";
 const QUICK_BUTTONS: { kind: Quick; label: string; noun: string; missing: string }[] = [
   { kind: "navn", label: "Navn", noun: "navnet", missing: "Legg inn navnet ditt først" },
-  { kind: "signatur", label: "Signatur", noun: "signaturen", missing: "Legg inn signatur på profilsiden" },
+  { kind: "signatur", label: "Navn og kontaktinfo", noun: "navn og kontaktinfo", missing: "Legg inn navn og kontaktinfo på profilsiden" },
   { kind: "dato", label: "Dato", noun: "datoen", missing: "" },
   { kind: "telefon", label: "Telefon", noun: "telefonnummeret", missing: "Legg inn telefonnummer på profilsiden" }
 ];
@@ -498,11 +501,9 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       return;
     }
     if (tool === "stamp") {
-      const lines = userStamp.split("\n");
-      const fontPx = STAMP.size * pxPerPt;
-      const textW = Math.max(...lines.map((l, i) => textWidthPx(l, fontPx, i === 0)));
-      const wPx = textW + 2 * (STAMP.pad + STAMP.border) * pxPerPt + 2;
-      const hPx = lines.length * STAMP.size * STAMP.line * pxPerPt + 2 * (STAMP.pad + STAMP.border) * pxPerPt;
+      const sz = stampSizePt(userStamp);
+      const wPx = sz.w * pxPerPt;
+      const hPx = sz.h * pxPerPt;
       const mark: Mark = {
         id: newId(),
         page,
@@ -701,7 +702,6 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
         borderWidth: RING_LINE_PT
       });
     }
-    let bold: any = null;
     for (const m of shapes) {
       const page = await doc.getPage(m.page);
       const vp = page.getViewport({ scale: 1 });
@@ -718,42 +718,24 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       if (m.shape === "sign" && m.drawing) {
         const b = drawingBounds(m.drawing);
         const [px, py] = vp.convertToPdfPoint(m.x * vp.width, m.y * vp.height);
-        target.drawSvgPath(drawingPath(m.drawing, b.x, b.y), {
-          x: px,
-          y: py,
-          scale: wPt / b.w,
-          borderColor: color,
-          borderWidth: PEN_WIDTH,
-          borderLineCap: LineCapStyle.Round
-        });
+        if (isPenStyle(m.drawing)) {
+          target.drawSvgPath(drawingInkPath(m.drawing, b.x, b.y), { x: px, y: py, scale: wPt / b.w, color });
+        } else {
+          target.drawSvgPath(drawingPath(m.drawing, b.x, b.y), {
+            x: px,
+            y: py,
+            scale: wPt / b.w,
+            borderColor: color,
+            borderWidth: PEN_WIDTH,
+            borderLineCap: LineCapStyle.Round
+          });
+        }
         continue;
       }
-      // Stamp: frame, then the lines centred, the first in bold.
-      const k = m.size / STAMP.size;
-      const [lx, ly] = vp.convertToPdfPoint(m.x * vp.width, (m.y + m.h!) * vp.height);
-      const bw = STAMP.border * k;
-      target.drawRectangle({ x: lx + bw / 2, y: ly + bw / 2, width: wPt - bw, height: hPt - bw, borderColor: color, borderWidth: bw });
-      bold ??= await out.embedFont(StandardFonts.HelveticaBold);
-      const lines = m.text.split("\n");
-      const lineH = m.size * STAMP.line;
-      const top = m.y * vp.height + (hPt - lines.length * lineH) / 2;
-      lines.forEach((raw, i) => {
-        const f = i === 0 ? bold : font;
-        const line = Array.from(raw)
-          .map((ch) => {
-            try {
-              f.encodeText(ch);
-              return ch;
-            } catch {
-              return "?";
-            }
-          })
-          .join("");
-        if (!line.trim()) return;
-        const tw = f.widthOfTextAtSize(line, m.size);
-        const [px, py] = vp.convertToPdfPoint(m.x * vp.width + (wPt - tw) / 2, top + i * lineH + m.size * 0.9);
-        target.drawText(line, { x: px, y: py, size: m.size, font: f, color });
-      });
+      // Stamp: drawn as a worn rubber stamp (same look as on screen), at 8 pixels per point.
+      const png = await out.embedPng(await stampPng(m.text, m.ink ?? "blaa", wPt, hPt, m.size));
+      const [sx, sy] = vp.convertToPdfPoint(m.x * vp.width, (m.y + m.h!) * vp.height);
+      target.drawImage(png, { x: sx, y: sy, width: wPt, height: hPt });
     }
     return out.save();
   };
@@ -860,6 +842,24 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
             ◯ Runding
           </button>
           <span className="pu-sep" />
+          {QUICK_BUTTONS.map(({ kind, label, missing }) => {
+            const value = quickValue(kind);
+            return (
+              <button
+                key={kind}
+                type="button"
+                className={`pu-btn${tool === kind ? " on" : ""}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => quickInsert(kind)}
+                disabled={!value}
+                aria-pressed={tool === kind}
+                title={value ? `Sett inn «${value.replace(/\n/g, ", ")}» i feltet du står i, eller klikk der det skal stå` : missing}
+              >
+                {label}
+              </button>
+            );
+          })}
+          <span className="pu-sep" />
           <button
             type="button"
             className={`pu-btn${tool === "sign" || padOpen ? " on" : ""}`}
@@ -887,24 +887,6 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
             ▭ Stempel
           </button>
           <InkPicker value={ink} inks={INKS} onChange={(i) => { setInk(i); setPadDrawing((d) => (d ? { ...d, ink: i } : d)); }} />
-          <span className="pu-sep" />
-          {QUICK_BUTTONS.map(({ kind, label, missing }) => {
-            const value = quickValue(kind);
-            return (
-              <button
-                key={kind}
-                type="button"
-                className={`pu-btn${tool === kind ? " on" : ""}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => quickInsert(kind)}
-                disabled={!value}
-                aria-pressed={tool === kind}
-                title={value ? `Sett inn «${value.replace(/\n/g, ", ")}» i feltet du står i, eller klikk der det skal stå` : missing}
-              >
-                {label}
-              </button>
-            );
-          })}
           <span className="pu-sep" />
           <button type="button" className="pu-btn" onClick={() => zoom(1 / 1.15)} aria-label="Zoom ut">−</button>
           <span className="pu-zoom">{Math.round(scale * 100)} %</span>
@@ -969,7 +951,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
         ) : null}
         {userId && (!userSignature || !userPhone) && (
           <span className="pu-muted">
-            <a href="/profil">Legg inn {!userSignature && !userPhone ? "signatur og telefon" : !userSignature ? "signatur" : "telefon"}</a> for hurtigvalg.
+            <a href="/profil">Legg inn {!userSignature && !userPhone ? "navn og kontaktinfo og telefon" : !userSignature ? "navn og kontaktinfo" : "telefon"}</a> for hurtigvalg.
           </span>
         )}
       </div>
@@ -1067,7 +1049,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
                     ) : m.shape === "sign" && m.drawing ? (
                       <SignShape drawing={m.drawing} ink={m.ink} />
                     ) : (
-                      <StampView text={m.text} ink={m.ink ?? "blaa"} pxPerPt={pxPerPt} scale={m.size / STAMP.size} />
+                      <StampView text={m.text} ink={m.ink ?? "blaa"} fill />
                     )}
                   </ShapeBox>
                 ) : (
@@ -1218,14 +1200,18 @@ function SignShape({ drawing, ink }: { drawing: Drawing; ink?: Ink }) {
   const b = drawingBounds(drawing);
   return (
     <svg className="pu-sign-svg" viewBox={`0 0 ${b.w} ${b.h}`} preserveAspectRatio="none" aria-hidden="true">
-      <path
-        d={drawingPath(drawing, b.x, b.y)}
-        fill="none"
-        stroke={inkHex(ink)}
-        strokeWidth={PEN_WIDTH}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      {isPenStyle(drawing) ? (
+        <path d={drawingInkPath(drawing, b.x, b.y)} fill={inkHex(ink)} />
+      ) : (
+        <path
+          d={drawingPath(drawing, b.x, b.y)}
+          fill="none"
+          stroke={inkHex(ink)}
+          strokeWidth={PEN_WIDTH}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
     </svg>
   );
 }

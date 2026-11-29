@@ -208,7 +208,7 @@ export default function ProfilePage() {
     }
     setSigDraft(clean);
     if (data.user) announceProfile(data.user);
-    setSigStatus({ kind: "ok", text: "Signaturen er lagret." });
+    setSigStatus({ kind: "ok", text: "Navn og kontaktinfo er lagret." });
   }
 
   async function savePassword(e: React.FormEvent) {
@@ -301,14 +301,14 @@ export default function ProfilePage() {
       </section>
 
       <section className="profile-card" aria-labelledby="signatur-h">
-        <h2 id="signatur-h">Signatur</h2>
+        <h2 id="signatur-h">Navn og kontaktinfo</h2>
         <p>
-          Brukes der det står {"{signatur}"} i fraser, i Helsenorge-meldingen og som hurtigvalg når du fyller ut PDF-skjemaer.
-          Uten signatur brukes navnet.
+          Navnet ditt med tittel, legesenter og kontaktinfo. Brukes der det står {"{signatur}"} i fraser, i
+          Helsenorge-meldingen og som hurtigvalg når du fyller ut PDF-skjemaer. Står det tomt, brukes navnet.
         </p>
         <form className="profile-form" onSubmit={saveSignature}>
           <label>
-            Signatur (inntil 6 linjer)
+            Navn og kontaktinfo (inntil 6 linjer)
             <textarea
               className="profile-textarea"
               value={sigDraft}
@@ -404,7 +404,10 @@ export default function ProfilePage() {
 
       <section className="profile-card" aria-labelledby="stempel-h">
         <h2 id="stempel-h">Stempel</h2>
-        <p>Legges på PDF-skjemaer som et stempel med ramme. Første linje skrives med fet skrift.</p>
+        <p>
+          Legges på PDF-skjemaer som et litt slitt gummistempel med ramme. Vanlig oppsett er navn, Lege, HPR-nummer og
+          legesenter. Første linje skrives med fet skrift.
+        </p>
         <form className="profile-form" onSubmit={saveStamp}>
           <label>
             Stempeltekst (inntil 6 linjer)
@@ -413,14 +416,19 @@ export default function ProfilePage() {
               value={stampDraft}
               onChange={(e) => setStampDraft(e.target.value)}
               rows={5}
-              placeholder={"Legefornavn Legeetternavn\nLege\nHPR-nr. 1234567\nLegesenter A\nTlf. 22 33 44 55"}
+              placeholder={"Legefornavn Legeetternavn\nLege\nHPR-nr. 1234567\nLegesenter A"}
             />
           </label>
           <div className="profile-row">
             <InkPicker value={stampInk} inks={INKS} onChange={setStampInk} />
-            {!stampDraft.trim() && (name || signature) && (
-              <button type="button" className="profile-button secondary" onClick={() => setStampDraft(suggestStamp(name, signature, phone))}>
-                Lag forslag
+            {(name || signature) && (
+              <button
+                type="button"
+                className="profile-button secondary"
+                onClick={() => setStampDraft(suggestStamp(name, signature, phone))}
+                title="Fyller inn navn, Lege, HPR-nummer og legesenter fra profilen"
+              >
+                {stampDraft.trim() ? "Lag nytt forslag" : "Lag forslag"}
               </button>
             )}
             <button

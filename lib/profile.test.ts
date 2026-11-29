@@ -43,8 +43,13 @@ describe("profile", () => {
   });
 
   it("suggests and cleans a stamp", () => {
-    expect(suggestStamp("Kari Lege", "Kari Lege\nLege\nLegesenter A", "22 33 44 55")).toBe("Kari Lege\nLege\nHPR-nr.\nLegesenter A\nTlf. 22 33 44 55");
-    expect(suggestStamp("Kari Lege", "", "")).toBe("Kari Lege\nHPR-nr.");
+    expect(suggestStamp("Kari Lege", "Kari Lege\nFastlege\nLegesenter A\nTlf. 22 33 44 55", "22 33 44 55")).toBe(
+      "Kari Lege\nFastlege\nHPR-nr.\nLegesenter A"
+    );
+    expect(suggestStamp("Kari Lege", "", "")).toBe("Kari Lege\nLege\nHPR-nr.\nLegesenter");
+    expect(suggestStamp("Ola Nordmann", "Ola Nordmann\nHPR 1234567\nSentrum legekontor", "")).toBe(
+      "Ola Nordmann\nLege\nHPR-nr. 1234567\nSentrum legekontor"
+    );
     expect(cleanStamp("a".repeat(80))).toHaveLength(60);
   });
 });

@@ -112,12 +112,17 @@ export function cleanStamp(text: string): string {
 }
 
 /** A first draft of the stamp from what the profile already has. */
-export function suggestStamp(name: string, signature: string, phone: string): string {
-  const lines = (signature || name).split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0 && name) lines.push(name);
-  if (!lines.some((l) => /hpr/i.test(l))) lines.splice(Math.min(2, lines.length), 0, "HPR-nr. ");
-  if (phone && !lines.some((l) => l.includes(phone))) lines.push(`Tlf. ${phone}`);
-  return cleanStamp(lines.join("\n"));
+export function suggestStamp(name: string, signature: string, _phone = ""): string {
+  // Stamp lines: name (bold), title, HPR number and the clinic.
+  const lines = (signature || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const first = name.trim() || lines[0] || "";
+  const rest = lines.filter((l) => l !== first);
+  const title = rest.find((l) => /^(fast)?lege\b|lege$|spesialist|turnuslege|LIS\b|overlege/i.test(l) && !/senter|kontor/i.test(l)) ?? "Lege";
+  const hprLine = rest.find((l) => /hpr/i.test(l));
+  const hpr = hprLine ? hprLine.replace(/^.*?hpr[\s.:-]*(nr\.?)?[\s:]*/i, "").trim() : "";
+  const clinic =
+    rest.find((l) => /legesenter|legekontor|legesent|klinikk|helsehus|helsesenter|legegruppe|medisinske senter|senter/i.test(l)) ?? "Legesenter";
+  return cleanStamp([first, title, `HPR-nr. ${hpr}`.trimEnd(), clinic].filter(Boolean).join("\n"));
 }
 
 /** The signature block from the profile, e.g. name, title and clinic on separate lines. */

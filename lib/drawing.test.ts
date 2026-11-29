@@ -42,3 +42,16 @@ describe("drawing", () => {
     expect(isImageSignature(cleanSaved({ strokes: [[1, 2, 3, 4]] }))).toBe(false);
   });
 });
+
+import { drawingInkPath, isPenStyle } from "./drawing";
+
+describe("ink-pen look", () => {
+  it("keeps the style and draws filled outlines", () => {
+    const d = cleanDrawing({ ink: "blaa", style: "pen", strokes: [[10, 10, 40, 20, 80, 15, 120, 30], [200, 50]] })!;
+    expect(isPenStyle(d)).toBe(true);
+    const p = drawingInkPath(d);
+    expect(p.match(/Z/g)?.length).toBe(2);
+    expect(p).not.toMatch(/NaN/);
+    expect(cleanDrawing({ strokes: [[1, 2, 3, 4]] })!.style).toBeUndefined();
+  });
+});

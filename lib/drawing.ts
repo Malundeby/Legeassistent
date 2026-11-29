@@ -4,6 +4,8 @@
  * a DRAW_W × DRAW_H drawing area; each stroke is a flat list x0, y0, x1, y1, …
  */
 
+import { getStroke } from "perfect-freehand";
+
 export const DRAW_W = 600;
 export const DRAW_H = 200;
 /** Pen width in drawing units. Scales with the drawing when it is placed. */
@@ -24,16 +26,22 @@ export const inkHex = (ink: Ink | undefined) => (INKS.find((i) => i.value === in
 export const inkRgb = (ink: Ink | undefined) => (INKS.find((i) => i.value === ink) ?? INKS[0]).rgb;
 export const isInk = (v: unknown): v is Ink => v === "sort" || v === "blaa" || v === "rod";
 
+/** "pen": ink-pen look, thinner where drawn fast and tapered ends. "jevn": even line (older drawings). */
+export type PenStyle = "pen" | "jevn";
+
 export interface Drawing {
   v: 1;
   ink: Ink;
   strokes: number[][];
+  style?: PenStyle;
 }
+
+export const isPenStyle = (d: { style?: PenStyle } | null | undefined) => d?.style === "pen";
 
 /** Checks and trims a drawing from storage or from the drawing pad. Returns null if nothing is drawn. */
 export function cleanDrawing(raw: unknown): Drawing | null {
   if (!raw || typeof raw !== "object") return null;
-  const r = raw as { ink?: unknown; strokes?: unknown };
+  const r = raw as { ink?: unknown; strokes?: unknown; style?: unknown };
   if (!Array.isArray(r.strokes)) return null;
   let points = 0;
   const strokes: number[][] = [];
@@ -51,7 +59,9 @@ export function cleanDrawing(raw: unknown): Drawing | null {
     if (points >= MAX_POINTS) break;
   }
   if (strokes.length === 0) return null;
-  return { v: 1, ink: isInk(r.ink) ? r.ink : "sort", strokes };
+  const out: Drawing = { v: 1, ink: isInk(r.ink) ? r.ink : "sort", strokes };
+  if (r.style === "pen") out.style = "pen";
+  return out;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -70,7 +80,7 @@ export function drawingBounds(d: Drawing): { x: number; y: number; w: number; h:
       maxY = Math.max(maxY, s[i + 1]);
     }
   }
-  const pad = PEN_WIDTH;
+  const pad = isPenStyle(d) ? PEN_SIZE / 2 + 1 : PEN_WIDTH;
   const x = minX - pad;
   const y = minY - pad;
   return { x, y, w: Math.max(maxX - minX + pad * 2, 10), h: Math.max(maxY - minY + pad * 2, 10) };
@@ -101,6 +111,60 @@ export function drawingPath(d: Drawing, ox = 0, oy = 0): string {
     const last = pts[pts.length - 1];
     path += `L${n(last[0])} ${n(last[1])}`;
     parts.push(path);
+  }
+  return parts.join("");
+}
+
+/* ---------- Ink-pen look ---------- */
+
+/** Largest pen width in drawing units for the ink-pen look. */
+export const PEN_SIZE = 5.6;
+
+const PEN_OPTIONS = {
+  size: PEN_SIZE,
+  // Fast movement gives a thinner line, like a real pen; the speed is read from
+  // the distance between points, so it works for drawings saved before this too.
+  thinning: 0.45,
+  smoothing: 0.62,
+  // Pulls the line a little behind the pointer, which evens out mouse jitter.
+  streamline: 0.42,
+  simulatePressure: true,
+  start: { taper: 6, cap: true },
+  end: { taper: 12, cap: true }
+};
+
+/** Filled outline of one stroke as SVG path data, moved by (ox, oy). */
+function outlinePath(points: [number, number][]): string {
+  const outline = getStroke(points, PEN_OPTIONS);
+  if (outline.length < 3) return "";
+  const avg = (a: number, b: number) => (a + b) / 2;
+  let d = `M${n(outline[0][0])} ${n(outline[0][1])}Q`;
+  for (let i = 0; i < outline.length; i++) {
+    const [x0, y0] = outline[i];
+    const [x1, y1] = outline[(i + 1) % outline.length];
+    d += `${n(x0)} ${n(y0)} ${n(avg(x0, x1))} ${n(avg(y0, y1))} `;
+  }
+  return `${d.trimEnd()}Z`;
+}
+
+/**
+ * The ink-pen look: each stroke as a filled shape, thinner where drawn fast and
+ * tapered at the ends. Fill it (nonzero) instead of stroking.
+ */
+export function drawingInkPath(d: Drawing, ox = 0, oy = 0): string {
+  const parts: string[] = [];
+  for (const s of d.strokes) {
+    const pts: [number, number][] = [];
+    for (let i = 0; i + 1 < s.length; i += 2) pts.push([s[i] - ox, s[i + 1] - oy]);
+    if (pts.length === 1 || (pts.length === 2 && pts[0][0] === pts[1][0] && pts[0][1] === pts[1][1])) {
+      // A dot (for example over an i): a small round mark.
+      const [x, y] = pts[0];
+      const r = PEN_SIZE * 0.4;
+      parts.push(`M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(r * 2)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-r * 2)} 0Z`);
+      continue;
+    }
+    const p = outlinePath(pts);
+    if (p) parts.push(p);
   }
   return parts.join("");
 }
