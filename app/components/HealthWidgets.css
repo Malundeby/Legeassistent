@@ -306,23 +306,7 @@
   color: var(--muted);
 }
 
-/* Nyheter og tall: news on the left, data cards on the right */
-.hw-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 18px;
-  align-items: start;
-}
-.hw-side {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
-@media (max-width: 960px) {
-  .hw-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+/* Helsetall: data cards */
 .hw-region {
   width: 100%;
   margin: 0 0 8px;
@@ -542,4 +526,20 @@
   margin-top: 10px;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* Helsetall: infections on the left, place, air and pollen on the right */
+.hw-tall {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.hw-col {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.nf-page .nf {
+  max-width: 980px;
 }
