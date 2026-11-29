@@ -954,3 +954,70 @@
   opacity: 0.45;
   cursor: default;
 }
+
+/* Link widget as a grid of large icons */
+.lb-icons {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 10px 4px;
+}
+.lb-icons a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+.lb-icons a:hover {
+  background: rgba(var(--shade-rgb), 0.07);
+}
+.lb-icons a:hover .lb-app-icon {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+.lb-icons a span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.lb-app-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.lb-app-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.lb-app-small {
+  background: rgba(var(--shade-rgb), 0.08);
+}
+.lb-widget.dark .lb-app-small {
+  background: rgba(255, 255, 255, 0.12);
+}
+.lb-app-small img {
+  width: 28px;
+  height: 28px;
+}
+.lb-app-letter {
+  background: hsl(var(--app-h, 210) 55% 46%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 22px;
+}

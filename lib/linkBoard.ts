@@ -46,7 +46,11 @@ export interface BoardWidget {
   collapsed: boolean;
   tabs: BoardTab[];
   activeTab: string;
+  /** Link widgets: a list (default) or a grid of large icons. */
+  view?: LinkView;
 }
+
+export type LinkView = "liste" | "ikoner";
 
 export interface Board {
   v: 2;
@@ -176,7 +180,7 @@ export function cleanWidget(raw: unknown, columns: number): BoardWidget | null {
     .filter((t): t is BoardTab => t !== null);
   if (tabs.length === 0) tabs.push(emptyTab(kind));
   const activeTab = tabs.some((t) => t.id === r.activeTab) ? String(r.activeTab) : tabs[0].id;
-  return {
+  const w: BoardWidget = {
     id: str(r.id, 60) || newId(),
     kind,
     title: str(r.title, 80).trim() || DEFAULT_TITLES[kind],
@@ -186,6 +190,8 @@ export function cleanWidget(raw: unknown, columns: number): BoardWidget | null {
     tabs,
     activeTab
   };
+  if (kind === "links" && r.view === "ikoner") w.view = "ikoner";
+  return w;
 }
 
 /** Checks everything read from storage. Unknown or broken parts are dropped, never trusted. */
