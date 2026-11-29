@@ -131,6 +131,30 @@ export const SEARCH_ENGINES: {
     placeholder: "Søk i Legemiddelhåndboka, f.eks. metformin",
     hosts: ["legemiddelhandboka.no"],
     url: (q) => `https://www.legemiddelhandboka.no/search?term=${encodeURIComponent(q)}`
+  },
+  {
+    id: "nel",
+    name: "NEL",
+    hint: "Norsk elektronisk legehåndbok",
+    placeholder: "Søk i NEL, f.eks. hyponatremi",
+    hosts: ["legehandboka.no"],
+    url: (q) => `https://legehandboka.no/sok?q=${encodeURIComponent(q)}`
+  },
+  {
+    id: "metodebok",
+    name: "Metodebok",
+    hint: "Metodebøker, veiledere og prosedyrer fra sykehusene",
+    placeholder: "Søk i Metodebok, f.eks. hyponatremi",
+    hosts: ["metodebok.no"],
+    url: (q) => `https://metodebok.no/index.php?action=search&phrase=${encodeURIComponent(q)}`
+  },
+  {
+    id: "brukerhandboken",
+    name: "Brukerhåndboken",
+    hint: "Nasjonal brukerhåndbok i medisinsk biokjemi: analyser og prøvetaking",
+    placeholder: "Søk i Brukerhåndboken, f.eks. ferritin",
+    hosts: ["brukerhandboken.no"],
+    url: (q) => `https://brukerhandboken.no/index.php?action=search&phrase=${encodeURIComponent(q)}`
   }
 ];
 

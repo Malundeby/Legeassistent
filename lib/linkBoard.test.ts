@@ -123,6 +123,11 @@ describe("link view", () => {
     expect(engineForLink("https://www.felleskatalogen.no/medisin")?.id).toBe("felleskatalogen");
     expect(engineForLink("https://www.legemiddelhandboka.no/")?.id).toBe("lmh");
     expect(engineForLink("https://nhi.no/")).toBeNull();
+    expect(engineForLink("https://www.legehandboka.no/")?.id).toBe("nel");
+    expect(engineForLink("https://metodebok.no/index.php?action=home")?.id).toBe("metodebok");
+    expect(engineForLink("https://brukerhandboken.no/")?.id).toBe("brukerhandboken");
+    expect(searchUrl("nel", "hyponatremi")).toBe("https://legehandboka.no/sok?q=hyponatremi");
+    expect(searchUrl("metodebok", "akutt nyresvikt")).toBe("https://metodebok.no/index.php?action=search&phrase=akutt%20nyresvikt");
     expect(searchUrl("felleskatalogen", "Glucophage")).toBe("https://www.felleskatalogen.no/medisin/sok?sokord=Glucophage");
     expect(searchUrl("lmh", "metformin amming")).toBe("https://www.legemiddelhandboka.no/search?term=metformin%20amming");
     expect(engineForLink("/skjema")).toBeNull();
