@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_FEEDS, cleanBoard, cleanUrl, filterWords, matchesFilter, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, searchUrl, type Board } from "./linkBoard";
+import { BUILTIN_FEEDS, cleanBoard, cleanUrl, filterWords, matchesFilter, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, searchUrl, engineForLink, type Board } from "./linkBoard";
 
 const board = (): Board => ({
   v: 2,
@@ -117,5 +117,13 @@ describe("link view", () => {
     expect(searchUrl("relis", "  metformin amming ")).toBe("https://relis.no/sok/?cases%5Bquery%5D=metformin%20amming");
     expect(searchUrl("relis", "a&b=c")).toBe("https://relis.no/sok/?cases%5Bquery%5D=a%26b%3Dc");
     expect(searchUrl("relis", "   ")).toBeNull();
+    expect(searchUrl("koble", "amoksicillin mikstur")).toBe("https://koble.info/legemidler/?name=amoksicillin%20mikstur");
+    expect(engineForLink("https://www.relis.no/")?.id).toBe("relis");
+    expect(engineForLink("https://koble.info/legemidler")?.id).toBe("koble");
+    expect(engineForLink("https://felleskatalogen.no/")).toBeNull();
+    expect(engineForLink("/skjema")).toBeNull();
+    const k = newWidget("search", 1, "koble");
+    expect([k.title, k.tabs[0].engine]).toEqual(["Koble", "koble"]);
+    expect(cleanBoard({ v: 2, columns: 2, widgets: [k] })!.widgets[0].tabs[0].engine).toBe("koble");
   });
 });

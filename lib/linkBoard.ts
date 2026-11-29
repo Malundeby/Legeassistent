@@ -91,17 +91,45 @@ export const BUILTIN_FEEDS: { id: string; name: string; url: string; group: Feed
 ];
 
 /** Sites a search widget can search. The search opens on the site itself, in a new tab. */
-export const SEARCH_ENGINES: { id: string; name: string; hint: string; placeholder: string; url: (q: string) => string }[] = [
+export const SEARCH_ENGINES: {
+  id: string;
+  name: string;
+  hint: string;
+  placeholder: string;
+  /** Links to these sites in a link widget get a search button. */
+  hosts: string[];
+  url: (q: string) => string;
+}[] = [
   {
     id: "relis",
     name: "RELIS",
     hint: "Spørsmål og svar om legemidler fra RELIS",
     placeholder: "Søk i RELIS, f.eks. metformin amming",
+    hosts: ["relis.no"],
     url: (q) => `https://relis.no/sok/?cases%5Bquery%5D=${encodeURIComponent(q)}`
+  },
+  {
+    id: "koble",
+    name: "Koble",
+    hint: "Legemidler til barn: dosering og preparater i Koble",
+    placeholder: "Søk i Koble, f.eks. amoksicillin",
+    hosts: ["koble.info"],
+    url: (q) => `https://koble.info/legemidler/?name=${encodeURIComponent(q)}`
   }
 ];
 
 export const searchEngine = (id: string | undefined) => SEARCH_ENGINES.find((e) => e.id === id) ?? SEARCH_ENGINES[0];
+
+/** The search engine for a link's site (relis.no, www.koble.info …), if there is one. */
+export function engineForLink(url: string): (typeof SEARCH_ENGINES)[number] | null {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+  return SEARCH_ENGINES.find((e) => e.hosts.includes(host)) ?? null;
+}
 
 /** Address that searches for `query`, or null when the query is empty. */
 export function searchUrl(engineId: string | undefined, query: string): string | null {
@@ -255,10 +283,15 @@ export function emptyTab(kind: WidgetKind, name = ""): BoardTab {
   return { id, name, feeds: [] };
 }
 
-export function newWidget(kind: WidgetKind, column: number): BoardWidget {
+export function newWidget(kind: WidgetKind, column: number, engine?: string): BoardWidget {
   const tab = emptyTab(kind);
   if (kind === "rss") tab.feeds = [BUILTIN_FEEDS[0].url];
-  return { id: newId(), kind, title: DEFAULT_TITLES[kind], column, color: "standard", collapsed: false, tabs: [tab], activeTab: tab.id };
+  let title = DEFAULT_TITLES[kind];
+  if (kind === "search") {
+    tab.engine = searchEngine(engine).id;
+    title = searchEngine(engine).name;
+  }
+  return { id: newId(), kind, title, column, color: "standard", collapsed: false, tabs: [tab], activeTab: tab.id };
 }
 
 /** The column with the fewest widgets, for adding new ones. */
