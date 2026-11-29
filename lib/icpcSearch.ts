@@ -22,6 +22,15 @@ export interface IcpcCode {
   syn?: string[];
 }
 
+/** The kind of an ICPC-2 code from its number: 01-29 symptom, 30-69 process, 70-99 disease. */
+export function icpcKind(code: string): IcpcCode["k"] {
+  const n = Number(code.slice(1, 3));
+  return n < 30 ? "s" : n < 70 ? "p" : "d";
+}
+
+/** The label shown after the code name, e.g. "L01 Nakke symptomer/plager [Symptomdiagnose]". */
+export const KIND_TAG: Record<IcpcCode["k"], string> = { s: "Symptomdiagnose", p: "Prosesskode", d: "Sykdomsdiagnose" };
+
 export interface IcpcData {
   year: string;
   source: string;

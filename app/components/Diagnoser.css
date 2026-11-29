@@ -310,4 +310,13 @@ span.dg-group-pick button {
   .dg-group-pick {
     max-width: 120px;
   }
+/* Kind label after the code name: [Symptomdiagnose], [Prosesskode], [Sykdomsdiagnose] */
+.dg-tag {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dg-tag-d {
+  color: var(--primary-dark);
 }

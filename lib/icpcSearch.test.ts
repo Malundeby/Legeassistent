@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildIndex, editDistance, fold, search, wordMatch, type IcpcData } from "./icpcSearch";
+import { buildIndex, editDistance, fold, icpcKind, KIND_TAG, search, wordMatch, type IcpcData } from "./icpcSearch";
 
 const data = JSON.parse(readFileSync(new URL("../public/icpc2.json", import.meta.url), "utf8")) as IcpcData;
 const index = buildIndex(data);
@@ -52,5 +52,15 @@ describe("ICPC-2 search", () => {
     expect(search(index, "benspore", 1)[0].via).toBe("Benspore INA");
     expect(search(index, "depresjon", 1)[0].via).toBe("Depresjon INA");
     expect(search(index, "migrene", 1)[0].via).toBeUndefined();
+  });
+
+  it("labels codes by their number", () => {
+    expect(KIND_TAG[icpcKind("L01")]).toBe("Symptomdiagnose");
+    expect(KIND_TAG[icpcKind("L29")]).toBe("Symptomdiagnose");
+    expect(KIND_TAG[icpcKind("L30")]).toBe("Prosesskode");
+    expect(KIND_TAG[icpcKind("L67")]).toBe("Prosesskode");
+    expect(KIND_TAG[icpcKind("L70")]).toBe("Sykdomsdiagnose");
+    expect(KIND_TAG[icpcKind("L83")]).toBe("Sykdomsdiagnose");
+    for (const c of data.codes) expect(icpcKind(c.c)).toBe(c.k);
   });
 });
