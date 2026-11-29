@@ -32,10 +32,10 @@ import {
 import { BOARD_BACKGROUNDS, backgroundById } from "@/lib/boardBackgrounds";
 import { renderMarkdown, safeHref } from "@/lib/miniMarkdown";
 import { htmlToMarkdown } from "@/lib/htmlToMarkdown";
-import type { LinkView } from "@/lib/linkBoard";
 import type { FeedItem } from "@/lib/feeds";
 import { ago, loadNews, sourceHue } from "@/lib/newsClient";
 import { defaultLinkBoxes } from "@/app/utils/toolHubLinks";
+import type { LinkView } from "@/lib/linkBoard";
 import { loadUserBoard, saveUserBoard } from "@/app/utils/dashboardSync";
 import { isPdfUrl, skjemaHref } from "@/app/utils/pdfSkjema";
 import { createClient } from "@/lib/supabase/client";
