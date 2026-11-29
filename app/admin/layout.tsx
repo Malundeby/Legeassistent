@@ -43,6 +43,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/fraser" className="tool-action">
           Fraser
         </Link>
+        <Link href="/admin/nyheter" className="tool-action">
+          Nyheter
+        </Link>
         <Link href="/admin/statistikk" className="tool-action">
           Statistikk
         </Link>

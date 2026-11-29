@@ -543,3 +543,19 @@
 .nf-page .nf {
   max-width: 980px;
 }
+
+/* Nyheter: items picked by the admin, above the full list */
+.nf-picked {
+  max-width: 980px;
+  margin-bottom: 14px;
+  border-left: 4px solid var(--primary);
+}
+.nf-cat {
+  font-size: 12px;
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+.nf-list p.nf-note {
+  color: var(--text);
+  font-style: italic;
+}
