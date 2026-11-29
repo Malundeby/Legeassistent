@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parseFeed, parseHdirNews } from "@/lib/feeds";
-import { FetchError, fetchPublic } from "@/lib/safeFetch";
+import { fetchNewsSource } from "@/lib/newsServer";
+import { FetchError } from "@/lib/safeFetch";
 import { clientKey, throttle } from "@/lib/email";
 
 /**
@@ -12,8 +12,6 @@ import { clientKey, throttle } from "@/lib/email";
 
 export const runtime = "nodejs";
 
-const HDIR_NEWS = "https://www.helsedirektoratet.no/nyheter";
-
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("url");
   if (!raw) return NextResponse.json({ error: "Mangler url" }, { status: 400 });
@@ -22,22 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    if (raw === "hdir") {
-      const page = await fetchPublic(HDIR_NEWS, { accept: "text/html", maxBytes: 3 * 1024 * 1024 });
-      return ok(parseHdirNews(new TextDecoder().decode(page.bytes)));
-    }
-    const res = await fetchPublic(raw, { accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5" });
-    const charset = res.contentType.match(/charset=([\w-]+)/i)?.[1] ?? "utf-8";
-    let text: string;
-    try {
-      text = new TextDecoder(charset).decode(res.bytes);
-    } catch {
-      text = new TextDecoder().decode(res.bytes);
-    }
-    if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(text)) {
-      return NextResponse.json({ error: "Adressen er ikke en RSS- eller Atom-strøm." }, { status: 415 });
-    }
-    return ok(parseFeed(text, res.url.toString()));
+    return ok(await fetchNewsSource(raw));
   } catch (e) {
     const err = e instanceof FetchError ? e : new FetchError("Kunne ikke hente nyhetene.");
     return NextResponse.json({ error: err.message }, { status: err.status >= 400 && err.status < 600 ? err.status : 400 });

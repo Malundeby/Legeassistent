@@ -1,6 +1,7 @@
 "use client";
 
 import NewsFeed from "./NewsFeed";
+import PickedNews from "./PickedNews";
 import "./HealthWidgets.css";
 
 /** Nyheter tab: the merged news list on its own page. */
@@ -13,6 +14,7 @@ export default function NewsPage() {
           <p>Nytt fra norske kilder, tidsskrifter og legemiddelmyndigheter, samlet i én liste.</p>
         </div>
       </div>
+      <PickedNews />
       <NewsFeed />
     </div>
   );
