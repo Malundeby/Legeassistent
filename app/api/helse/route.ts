@@ -1,11 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clientKey, throttle } from "@/lib/email";
-import { cleanCoords, sortWeeks, summarizeAir, summarizePollen, trend, weekSeries } from "@/lib/healthData";
+import {
+  RESP_AGENTS,
+  RESP_REGIONS,
+  RESP_WEEK_DIM,
+  agentSeries,
+  cleanCoords,
+  sortWeeks,
+  summarizeAir,
+  summarizePollen,
+  trend
+} from "@/lib/healthData";
 
 /**
  * Open health data for the Widgets tab. Only fixed public sources are called
  * (no addresses from the user), and answers are cached:
- *   kilde=smitte  FHI Statistikk, laboratory detections of influenza, RSV and SARS-CoV-2
+ *   kilde=smitte  FHI Statistikk table 733, laboratory detections of eleven respiratory agents (&fylke=)
  *   kilde=luft    MET luftkvalitetsvarsel for a point
  *   kilde=pollen  Open-Meteo pollen forecast for a point
  */
@@ -15,12 +25,6 @@ export const runtime = "nodejs";
 const FHI = "https://statistikk-data.fhi.no/api/open/v1/msis/Table";
 const UA = "Legeassistent/1.0 (+https://legeassistent.no)";
 const WEEKS = 12;
-
-const AGENTS = [
-  { key: "influensa", label: "Influensa", table: 724, extra: { code: "influenzatypeandsubtype", values: ["A+B"] } },
-  { key: "covid", label: "Covid 19", table: 731, extra: null },
-  { key: "rsv", label: "RS virus", table: 729, extra: { code: "rsvtype", values: ["A+B"] } }
-] as const;
 
 const memo = new Map<string, { at: number; data: unknown }>();
 
@@ -44,38 +48,45 @@ async function getJson(url: string, init?: RequestInit) {
   return res.json();
 }
 
-async function loadInfections() {
-  const dims = await getJson(`${FHI}/724/dimension`);
-  const weekDim = (dims.dimensions ?? dims).find((d: { code: string }) => d.code === "dateusedforstatistics");
-  const flat: string[] = [];
-  const walk = (cats: { value: string; children?: unknown[] }[]) =>
-    cats.forEach((c) => {
-      flat.push(c.value);
-      if (Array.isArray(c.children)) walk(c.children as never);
-    });
-  walk(weekDim?.categories ?? []);
-  const weeks = sortWeeks(flat).slice(-WEEKS);
+async function loadInfections(geo: string) {
+  const weeks = await cached("uker733", 60 * 60 * 1000, async () => {
+    const dims = await getJson(`${FHI}/733/dimension`);
+    const weekDim = (dims.dimensions ?? dims).find((d: { code: string }) => d.code === RESP_WEEK_DIM);
+    const flat: string[] = [];
+    const walk = (cats: { value: string; children?: unknown[] }[]) =>
+      cats.forEach((c) => {
+        flat.push(c.value);
+        if (Array.isArray(c.children)) walk(c.children as never);
+      });
+    walk(weekDim?.categories ?? []);
+    return sortWeeks(flat).slice(-WEEKS);
+  });
   if (weeks.length === 0) throw new Error("Fant ingen uker hos FHI");
 
-  const agents = await Promise.all(
-    AGENTS.map(async (a) => {
-      const dimensions = [
-        { code: "dateusedforstatistics", filter: "item", values: weeks },
-        { code: "aldersgruppe", filter: "item", values: ["Alle"] },
-        { code: "surveillancetype", filter: "item", values: ["NONSTL"] },
-        { code: "MEASURE_TYPE", filter: "item", values: ["Detections", "Tests", "pos_rate"] },
-        ...(a.extra ? [{ code: a.extra.code, filter: "item", values: a.extra.values }] : [])
-      ];
-      const ds = await getJson(`${FHI}/${a.table}/data`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dimensions, response: { format: "json-stat2" } })
-      });
-      const series = weekSeries(ds, weeks);
-      return { key: a.key, label: a.label, series, trend: trend(series) };
+  const ds = await getJson(`${FHI}/733/data`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      dimensions: [
+        { code: "Agens", filter: "item", values: RESP_AGENTS.map((a) => a.code) },
+        { code: RESP_WEEK_DIM, filter: "item", values: weeks },
+        { code: "Aldersgruppe", filter: "item", values: ["Alle"] },
+        { code: "Geo", filter: "item", values: [geo] },
+        { code: "MEASURE_TYPE", filter: "item", values: ["Antall_Tester", "Antall_positive", "Andel_positive"] }
+      ],
+      response: { format: "json-stat2" }
     })
-  );
-  return { source: "FHI Statistikk, laboratoriepåvisninger (MSIS)", weeks, agents };
+  });
+  const agents = RESP_AGENTS.map((a) => {
+    const series = agentSeries(ds, a.code, weeks);
+    return { key: a.code, label: a.label, series, trend: trend(series) };
+  });
+  return {
+    source: "FHI Statistikk, laboratoriepåvisninger av luftveisagens (MSIS)",
+    region: RESP_REGIONS.find((r) => r.code === geo)?.label ?? "",
+    weeks,
+    agents
+  };
 }
 
 export async function GET(request: NextRequest) {
@@ -87,7 +98,11 @@ export async function GET(request: NextRequest) {
 
   try {
     if (kilde === "smitte") {
-      const data = await cached("smitte", 60 * 60 * 1000, loadInfections);
+      const geo = p.get("fylke") ?? "0";
+      if (!RESP_REGIONS.some((r) => r.code === geo)) {
+        return NextResponse.json({ error: "Ukjent fylke." }, { status: 400 });
+      }
+      const data = await cached(`smitte:${geo}`, 60 * 60 * 1000, () => loadInfections(geo));
       return ok(data, 3600);
     }
 

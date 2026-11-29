@@ -78,16 +78,67 @@ export function weekSeries(ds: JsonStat, weeks: string[]): WeekPoint[] {
   }));
 }
 
-/** "2026-w46" → "uke 46" */
+/** FHI table 733 (Oversikt luftveisagens): agent codes and plain Norwegian names. */
+export const RESP_AGENTS: { code: string; label: string }[] = [
+  { code: "Influensavirus A", label: "Influensa A" },
+  { code: "Influensavirus B", label: "Influensa B" },
+  { code: "SARS-CoV-2", label: "Covid 19" },
+  { code: "RS-virus", label: "RS virus" },
+  { code: "Rhinovirus", label: "Rhinovirus" },
+  { code: "Metapneumovirus", label: "Metapneumovirus" },
+  { code: "Parainfluensavirus", label: "Parainfluensavirus" },
+  { code: "Adenovirus", label: "Adenovirus" },
+  { code: "Mycoplasma pneumoniae", label: "Mycoplasma" },
+  { code: "Bordetella pertussis", label: "Kikhoste" },
+  { code: "Chlamydia pneumoniae", label: "Chlamydia pneumoniae" }
+];
+
+export const RESP_REGIONS: { code: string; label: string }[] = [
+  { code: "0", label: "Hele landet" },
+  { code: "03", label: "Oslo" },
+  { code: "31", label: "Østfold" },
+  { code: "32", label: "Akershus" },
+  { code: "33", label: "Buskerud" },
+  { code: "34", label: "Innlandet" },
+  { code: "39", label: "Vestfold" },
+  { code: "40", label: "Telemark" },
+  { code: "42", label: "Agder" },
+  { code: "11", label: "Rogaland" },
+  { code: "46", label: "Vestland" },
+  { code: "15", label: "Møre og Romsdal" },
+  { code: "50", label: "Trøndelag" },
+  { code: "18", label: "Nordland" },
+  { code: "55", label: "Troms" },
+  { code: "56", label: "Finnmark" }
+];
+
+export const RESP_WEEK_DIM = "xPrøveåruke";
+
+/** Series for one agent from table 733. */
+export function agentSeries(ds: JsonStat, agent: string, weeks: string[]): WeekPoint[] {
+  return weeks.map((week) => {
+    const sel = { Agens: agent, [RESP_WEEK_DIM]: week };
+    return {
+      week,
+      detections: statValue(ds, { ...sel, MEASURE_TYPE: "Antall_positive" }),
+      tests: statValue(ds, { ...sel, MEASURE_TYPE: "Antall_Tester" }),
+      rate: statValue(ds, { ...sel, MEASURE_TYPE: "Andel_positive" })
+    };
+  });
+}
+
+const WEEK_RE = /^(\d{4})-w?(\d{1,2})$/;
+
+/** "2026-w46" or "2026-46" → "uke 46" */
 export function weekLabel(w: string): string {
-  const m = /^(\d{4})-w(\d{1,2})$/.exec(w);
+  const m = WEEK_RE.exec(w);
   return m ? `uke ${Number(m[2])}` : w;
 }
 
-/** Sorted week codes like 2026-w46. */
+/** Sorted week codes like 2026-w46 or 2026-46. */
 export function sortWeeks(codes: string[]): string[] {
   const key = (w: string) => {
-    const m = /^(\d{4})-w(\d{1,2})$/.exec(w);
+    const m = WEEK_RE.exec(w);
     return m ? Number(m[1]) * 100 + Number(m[2]) : -1;
   };
   return codes.filter((w) => key(w) > 0).sort((a, b) => key(a) - key(b));
