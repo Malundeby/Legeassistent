@@ -784,27 +784,37 @@ function LinksBody({
   const listRef = useRef<HTMLUListElement>(null);
   const mids = useRef<number[]>([]);
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  // The ref is read by the handlers, so a fast drag works even before React has re-rendered.
+  const dragRef = useRef<{ from: number; over: number } | null>(null);
+  const setDragBoth = (d: { from: number; over: number } | null) => {
+    dragRef.current = d;
+    setDrag(d);
+  };
   const startDrag = (e: React.PointerEvent<HTMLElement>, i: number) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    window.getSelection()?.removeAllRanges();
     e.currentTarget.setPointerCapture(e.pointerId);
     mids.current = [...(listRef.current?.children ?? [])].map((el) => {
       const r = el.getBoundingClientRect();
       return r.top + r.height / 2;
     });
-    setDrag({ from: i, over: i });
+    setDragBoth({ from: i, over: i });
   };
   const dragMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (!drag) return;
-    const over = dropIndex(mids.current, drag.from, e.clientY);
-    if (over !== drag.over) setDrag({ ...drag, over });
+    const d = dragRef.current;
+    if (!d) return;
+    const over = dropIndex(mids.current, d.from, e.clientY);
+    if (over !== d.over) setDragBoth({ ...d, over });
   };
-  const endDrag = () => {
-    if (drag && drag.over !== drag.from) {
-      const { from, over } = drag;
-      setTab((t) => ({ ...t, links: moveItem(t.links ?? [], from, over) }));
+  const endDrag = (e: React.PointerEvent<HTMLElement>) => {
+    const d = dragRef.current;
+    if (d) {
+      const from = d.from;
+      const over = dropIndex(mids.current, from, e.clientY);
+      if (over !== from) setTab((t) => ({ ...t, links: moveItem(t.links ?? [], from, over) }));
     }
-    setDrag(null);
+    setDragBoth(null);
   };
 
   if (!editing) {
@@ -866,7 +876,8 @@ function LinksBody({
               onPointerDown={(e) => startDrag(e, i)}
               onPointerMove={dragMove}
               onPointerUp={endDrag}
-              onPointerCancel={() => setDrag(null)}
+              onPointerCancel={() => setDragBoth(null)}
+              onMouseDown={(e) => e.preventDefault()}
             >
               ⠿
             </span>
