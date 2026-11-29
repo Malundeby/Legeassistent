@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildIndex, search, type IcpcCode, type IcpcData, type IcpcIndex } from "@/lib/icpcSearch";
-import { favorites, topUsed, withCopy, withStar, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
-import { countIcpcCopy, loadIcpcUsage, saveIcpcStar } from "@/app/utils/icpcUsageStore";
+import { favoriteGroups, groupNames, topUsed, withCopy, withGroup, withRenamedGroup, withStar, MAX_GROUP, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
+import { countIcpcCopy, loadIcpcUsage, renameIcpcGroup, saveIcpcGroup, saveIcpcStar } from "@/app/utils/icpcUsageStore";
 import { useProfile } from "./useProfile";
 import "./Diagnoser.css";
 
@@ -162,6 +162,72 @@ function Details({ c, onPick }: { c: IcpcCode; onPick: (code: string) => void })
   );
 }
 
+const NEW_GROUP = "__ny__";
+
+/** Choose a favourite group for one code, or make a new one. */
+function GroupPicker({
+  code,
+  value,
+  groups,
+  onChange
+}: {
+  code: string;
+  value: string | null;
+  groups: string[];
+  onChange: (code: string, group: string | null) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  if (adding) {
+    const save = () => {
+      if (name.trim()) onChange(code, name);
+      setAdding(false);
+      setName("");
+    };
+    return (
+      <span className="dg-group-pick" onClick={stop} onKeyDown={stop}>
+        <input
+          autoFocus
+          value={name}
+          maxLength={MAX_GROUP}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save();
+            if (e.key === "Escape") setAdding(false);
+          }}
+          placeholder="Navn på gruppe"
+          aria-label={`Ny gruppe for ${code}`}
+        />
+        <button type="button" onClick={save}>
+          OK
+        </button>
+      </span>
+    );
+  }
+  return (
+    <select
+      className="dg-group-pick"
+      value={value ?? ""}
+      onClick={stop}
+      onKeyDown={stop}
+      onChange={(e) => {
+        if (e.target.value === NEW_GROUP) setAdding(true);
+        else onChange(code, e.target.value || null);
+      }}
+      aria-label={`Gruppe for ${code}`}
+    >
+      <option value="">Uten gruppe</option>
+      {groups.map((g) => (
+        <option key={g} value={g}>
+          {g}
+        </option>
+      ))}
+      <option value={NEW_GROUP}>+ Ny gruppe …</option>
+    </select>
+  );
+}
+
 function CodeRow({
   c,
   via,
@@ -173,7 +239,8 @@ function CodeRow({
   starred,
   onStar,
   onCopied,
-  onPick
+  onPick,
+  extra
 }: {
   c: IcpcCode;
   via?: string;
@@ -186,6 +253,8 @@ function CodeRow({
   onStar?: (code: string) => void;
   onCopied: (code: string) => void;
   onPick: (code: string) => void;
+  /** Shown before the star, e.g. the group picker. */
+  extra?: ReactNode;
 }) {
   const key = `${list}:${c.c}`;
   const isOpen = open === key;
@@ -215,6 +284,7 @@ function CodeRow({
             {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
           </small>
         </span>
+        {extra}
         {onStar && <StarButton code={c.c} starred={starred(c.c)} onToggle={onStar} />}
         <CopyButton code={c.c} onCopied={onCopied} />
       </div>
@@ -263,7 +333,13 @@ export default function DiagnosisPage() {
   }, [userId]);
 
   const byCode = useMemo(() => new Map(index?.data.codes.map((c) => [c.c, c]) ?? []), [index]);
-  const favCodes = useMemo(() => favorites(usage).flatMap((c) => byCode.get(c) ?? []), [usage, byCode]);
+  const favGroups = useMemo(
+    () => favoriteGroups(usage).map((g) => ({ name: g.name, codes: g.codes.flatMap((c) => byCode.get(c) ?? []) })),
+    [usage, byCode]
+  );
+  const favCount = favGroups.reduce((n, g) => n + g.codes.length, 0);
+  const groups = useMemo(() => groupNames(usage), [usage]);
+  const [arranging, setArranging] = useState(false);
   const topCodes = useMemo(
     () => topUsed(usage).flatMap((u): [IcpcCode, number][] => (byCode.has(u.code) ? [[byCode.get(u.code)!, u.copies]] : [])),
     [usage, byCode]
@@ -276,6 +352,32 @@ export default function DiagnosisPage() {
       setUsage((u) => withStar(u, code, starred));
       saveIcpcStar(userId, code, starred).then((err) => {
         if (err) setUsage((u) => withStar(u, code, !starred));
+      });
+    },
+    [userId, usage]
+  );
+
+  const setGroup = useCallback(
+    (code: string, group: string | null) => {
+      if (!userId) return;
+      const before = usage;
+      setUsage((u) => withGroup(u, code, group));
+      saveIcpcGroup(userId, code, group).then((err) => {
+        if (err) setUsage(before);
+      });
+    },
+    [userId, usage]
+  );
+
+  const renameGroup = useCallback(
+    (from: string) => {
+      if (!userId) return;
+      const to = window.prompt(`Nytt navn på «${from}». Tomt navn fjerner gruppen, kodene blir værende som favoritter.`, from);
+      if (to === null || to.trim() === from) return;
+      const before = usage;
+      setUsage((u) => withRenamedGroup(u, from, to));
+      renameIcpcGroup(userId, from, to).then((err) => {
+        if (err) setUsage(before);
       });
     },
     [userId, usage]
@@ -342,15 +444,44 @@ export default function DiagnosisPage() {
           {user && (
             <>
               <section className="dg-group">
-                <h3>★ Favoritter</h3>
-                {favCodes.length === 0 ? (
+                <div className="dg-group-head">
+                  <h3>★ Favoritter</h3>
+                  {favCount > 0 && (
+                    <button type="button" className="dg-more" onClick={() => setArranging((v) => !v)} aria-pressed={arranging}>
+                      {arranging ? "Ferdig" : "Ordne i grupper"}
+                    </button>
+                  )}
+                </div>
+                {favCount === 0 ? (
                   <p className="dg-muted">Trykk ☆ ved en diagnose for å legge den til her.</p>
                 ) : (
-                  <ul className="dg-list">
-                    {favCodes.map((c) => (
-                      <CodeRow key={c.c} c={c} {...rowProps("f")} />
-                    ))}
-                  </ul>
+                  favGroups.map((g) => (
+                    <div key={g.name ?? ""} className="dg-subgroup">
+                      {(g.name !== null || groups.length > 0) && (
+                        <h4>
+                          {g.name ?? "Uten gruppe"} <span>{g.codes.length}</span>
+                          {arranging && g.name !== null && (
+                            <button type="button" className="dg-more" onClick={() => renameGroup(g.name!)}>
+                              Gi nytt navn
+                            </button>
+                          )}
+                        </h4>
+                      )}
+                      <ul className="dg-list">
+                        {g.codes.map((c) => (
+                          <CodeRow
+                            key={c.c}
+                            c={c}
+                            {...rowProps("f")}
+                            extra={arranging ? <GroupPicker code={c.c} value={g.name} groups={groups} onChange={setGroup} /> : undefined}
+                          />
+                        ))}
+                      </ul>
+                    </div>
+                  ))
+                )}
+                {arranging && favCount > 0 && (
+                  <p className="dg-muted">Velg gruppe for hver kode. En gruppe forsvinner når den ikke har flere koder.</p>
                 )}
               </section>
               <section className="dg-group">
