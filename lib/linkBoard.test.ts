@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_FEEDS, cleanBoard, cleanUrl, filterWords, matchesFilter, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, searchUrl, engineForLink, type Board } from "./linkBoard";
+import { BUILTIN_FEEDS, cleanBoard, cleanUrl, filterWords, matchesFilter, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, searchUrl, engineForLink, moveItem, dropIndex, type Board } from "./linkBoard";
 
 const board = (): Board => ({
   v: 2,
@@ -134,5 +134,16 @@ describe("link view", () => {
     const k = newWidget("search", 1, "koble");
     expect([k.title, k.tabs[0].engine]).toEqual(["Koble", "koble"]);
     expect(cleanBoard({ v: 2, columns: 2, widgets: [k] })!.widgets[0].tabs[0].engine).toBe("koble");
+  });
+
+  it("moves a dragged row to where it is dropped", () => {
+    expect(moveItem(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(moveItem(["a", "b", "c", "d"], 3, 0)).toEqual(["d", "a", "b", "c"]);
+    expect(moveItem(["a", "b"], 1, 9)).toEqual(["a", "b"].slice(0, 1).concat("b"));
+    const mids = [10, 40, 70, 100];
+    expect(dropIndex(mids, 0, 5)).toBe(0);
+    expect(dropIndex(mids, 0, 75)).toBe(2);
+    expect(dropIndex(mids, 0, 200)).toBe(3);
+    expect(dropIndex(mids, 3, 30)).toBe(1);
   });
 });

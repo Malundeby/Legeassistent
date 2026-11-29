@@ -19,6 +19,8 @@ import {
   moveWidget,
   newId,
   newWidget,
+  moveItem,
+  dropIndex,
   engineForLink,
   SEARCH_ENGINES,
   searchEngine,
@@ -777,6 +779,44 @@ function LinksBody({
       return { ...t, links: l };
     });
 
+  // Dragging a row by its handle. Works with mouse, pen and touch. The list is
+  // shown in the new order while dragging and saved when the pointer is let go.
+  const listRef = useRef<HTMLUListElement>(null);
+  const mids = useRef<number[]>([]);
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  // The ref is read by the handlers, so a fast drag works even before React has re-rendered.
+  const dragRef = useRef<{ from: number; over: number } | null>(null);
+  const setDragBoth = (d: { from: number; over: number } | null) => {
+    dragRef.current = d;
+    setDrag(d);
+  };
+  const startDrag = (e: React.PointerEvent<HTMLElement>, i: number) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    mids.current = [...(listRef.current?.children ?? [])].map((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+    setDragBoth({ from: i, over: i });
+  };
+  const dragMove = (e: React.PointerEvent<HTMLElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const over = dropIndex(mids.current, d.from, e.clientY);
+    if (over !== d.over) setDragBoth({ ...d, over });
+  };
+  const endDrag = (e: React.PointerEvent<HTMLElement>) => {
+    const d = dragRef.current;
+    if (d) {
+      const from = d.from;
+      const over = dropIndex(mids.current, from, e.clientY);
+      if (over !== from) setTab((t) => ({ ...t, links: moveItem(t.links ?? [], from, over) }));
+    }
+    setDragBoth(null);
+  };
+
   if (!editing) {
     if (links.length === 0) return <p className="lb-empty">Ingen lenker ennå. Trykk ✎ for å legge til.</p>;
     if (view === "ikoner") {
@@ -826,9 +866,21 @@ function LinksBody({
 
   return (
     <div className="lb-edit">
-      <ul className="lb-edit-links">
-        {links.map((l, i) => (
-          <li key={l.id}>
+      <ul className="lb-edit-links" ref={listRef}>
+        {(drag ? moveItem(links, drag.from, drag.over) : links).map((l, i) => (
+          <li key={l.id} className={drag && links[drag.from]?.id === l.id ? "lb-dragging" : undefined}>
+            <span
+              className="lb-drag-handle"
+              title="Dra for å flytte"
+              aria-hidden="true"
+              onPointerDown={(e) => startDrag(e, i)}
+              onPointerMove={dragMove}
+              onPointerUp={endDrag}
+              onPointerCancel={() => setDragBoth(null)}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              ⠿
+            </span>
             <Favicon url={l.url} />
             <input
               value={l.title}
