@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanUsage, favorites, isIcpcCode, topUsed, withCopy, withStar } from "./icpcUsage";
+import { cleanGroup, cleanUsage, favoriteGroups, favorites, groupNames, isIcpcCode, topUsed, withCopy, withGroup, withRenamedGroup, withStar } from "./icpcUsage";
 
 describe("ICPC-2 favourites and copy counts", () => {
   it("accepts only real code shapes", () => {
@@ -17,7 +17,7 @@ describe("ICPC-2 favourites and copy counts", () => {
       null
     ]);
     expect([...m.keys()]).toEqual(["R74", "L84"]);
-    expect(m.get("L84")).toEqual({ code: "L84", starred: false, copies: 0, lastCopiedAt: null });
+    expect(m.get("L84")).toEqual({ code: "L84", starred: false, copies: 0, lastCopiedAt: null, group: null });
     expect(cleanUsage("nope").size).toBe(0);
   });
 
@@ -48,5 +48,29 @@ describe("ICPC-2 favourites and copy counts", () => {
   it("keeps the star when a code is copied", () => {
     const m = withCopy(withStar(cleanUsage([]), "R74", true), "R74");
     expect(m.get("R74")).toMatchObject({ starred: true, copies: 1 });
+  });
+
+  it("sorts favourites into groups", () => {
+    expect(cleanGroup("  Luft   veier ")).toBe("Luft veier");
+    expect(cleanGroup("   ")).toBeNull();
+    expect(cleanGroup("x".repeat(60))).toHaveLength(40);
+
+    let m = cleanUsage([{ code: "R74", starred: true, copies: 0, grp: "Luftveier" }]);
+    m = withGroup(m, "R78", "Luftveier");
+    m = withGroup(m, "P76", "Psykisk");
+    m = withStar(m, "A04", true);
+    m = withGroup(m, "L84", "Muskel");
+    m = withStar(m, "L84", false);
+    expect(favoriteGroups(m)).toEqual([
+      { name: "Luftveier", codes: ["R74", "R78"] },
+      { name: "Psykisk", codes: ["P76"] },
+      { name: null, codes: ["A04"] }
+    ]);
+    expect(groupNames(m)).toEqual(["Luftveier", "Psykisk"]);
+
+    m = withRenamedGroup(m, "Psykisk", "Psyke");
+    expect(m.get("P76")?.group).toBe("Psyke");
+    m = withRenamedGroup(m, "Luftveier", "  ");
+    expect(favoriteGroups(m).map((g) => g.name)).toEqual(["Psyke", null]);
   });
 });

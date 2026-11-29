@@ -236,3 +236,78 @@
 .dg-star:focus-visible {
   outline: 2px solid var(--focus);
 }
+
+/* Favourite groups */
+.dg-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.dg-group-head .dg-more {
+  margin: 0;
+}
+.dg-subgroup {
+  margin-top: 8px;
+}
+.dg-subgroup h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.dg-subgroup h4 span {
+  font-weight: 400;
+}
+.dg-subgroup h4 .dg-more {
+  margin: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.dg-group-pick {
+  flex: none;
+  max-width: 170px;
+  font: inherit;
+  font-size: 13px;
+}
+select.dg-group-pick {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+}
+span.dg-group-pick {
+  display: inline-flex;
+  gap: 4px;
+}
+span.dg-group-pick input {
+  width: 120px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--card);
+  color: var(--text);
+}
+span.dg-group-pick button {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .dg-group-pick {
+    max-width: 120px;
+  }
+}
