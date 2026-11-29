@@ -1104,3 +1104,40 @@
   font-weight: 700;
   font-size: 22px;
 }
+
+/* Legemiddelmangel widget (DMP) */
+.lb-mangel .lb-search {
+  margin: 2px 0 8px;
+}
+.lb-mangel-lead {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lb-mangel-lead strong {
+  color: var(--text);
+}
+.lb-mangel-list small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-mangel-act {
+  color: #b3261e;
+}
+.lb-mangel-src {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.lb-mangel-src a {
+  color: inherit;
+}
+.lb-widget.dark .lb-mangel-lead,
+.lb-widget.dark .lb-mangel-lead strong,
+.lb-widget.dark .lb-mangel-src {
+  color: rgba(255, 255, 255, 0.75);
+}
+.lb-widget.dark .lb-mangel-act {
+  color: #ffb4a9;
+}

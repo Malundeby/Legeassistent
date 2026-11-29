@@ -7,7 +7,7 @@
 
 import { isDueDate } from "./dueDate";
 
-export type WidgetKind = "links" | "notes" | "todo" | "rss" | "search";
+export type WidgetKind = "links" | "notes" | "todo" | "rss" | "search" | "mangel";
 
 export interface BoardLink {
   id: string;
@@ -250,6 +250,8 @@ function cleanTab(raw: unknown, kind: WidgetKind): BoardTab | null {
       .filter((i): i is TodoItem => i !== null);
   } else if (kind === "search") {
     tab.engine = searchEngine(str(r.engine, 40)).id;
+  } else if (kind === "mangel") {
+    /* no settings */
   } else {
     tab.feeds = (Array.isArray(r.feeds) ? r.feeds : [])
       .map(cleanFeed)
@@ -265,7 +267,7 @@ export function cleanWidget(raw: unknown, columns: number): BoardWidget | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const kind: WidgetKind =
-    r.kind === "notes" || r.kind === "todo" || r.kind === "rss" || r.kind === "search" ? r.kind : "links";
+    r.kind === "notes" || r.kind === "todo" || r.kind === "rss" || r.kind === "search" || r.kind === "mangel" ? r.kind : "links";
   const tabs = (Array.isArray(r.tabs) ? r.tabs : [])
     .slice(0, MAX_TABS)
     .map((t) => cleanTab(t, kind))
@@ -311,7 +313,8 @@ export const DEFAULT_TITLES: Record<WidgetKind, string> = {
   notes: "Notater",
   todo: "Oppgaver",
   rss: "Nyheter",
-  search: "RELIS"
+  search: "RELIS",
+  mangel: "Legemiddelmangel"
 };
 
 export function emptyTab(kind: WidgetKind, name = ""): BoardTab {
@@ -320,6 +323,7 @@ export function emptyTab(kind: WidgetKind, name = ""): BoardTab {
   if (kind === "notes") return { id, name, text: "" };
   if (kind === "todo") return { id, name, items: [] };
   if (kind === "search") return { id, name, engine: SEARCH_ENGINES[0].id };
+  if (kind === "mangel") return { id, name };
   return { id, name, feeds: [] };
 }
 

@@ -47,6 +47,7 @@ import type { LinkView } from "@/lib/linkBoard";
 import { loadUserBoard, saveUserBoard } from "@/app/utils/dashboardSync";
 import { isPdfUrl, skjemaHref } from "@/app/utils/pdfSkjema";
 import { createClient } from "@/lib/supabase/client";
+import MangelWidget from "./MangelWidget";
 
 /**
  * The Lenker tab: a start.me-style board. Fixed columns of widgets (links,
@@ -72,6 +73,7 @@ const KIND_LABELS: { kind: WidgetKind; label: string; hint: string; icon: string
   { kind: "notes", label: "Notater", hint: "Tekst med overskrifter, lister og lenker", icon: "📝" },
   { kind: "todo", label: "Oppgaver", hint: "En enkel huskeliste", icon: "☑️" },
   { kind: "rss", label: "Nyheter", hint: "Siste saker fra Tidsskriftet, FHI og Helsedirektoratet", icon: "📰" },
+  { kind: "mangel", label: "Legemiddelmangel", hint: "Mangler der DMP sier at annet virkestoff bør vurderes, og søk i alle", icon: "💊" },
   ...SEARCH_ENGINES.map((e) => ({ kind: "search" as const, engine: e.id, label: `Søk i ${e.name}`, hint: e.hint, icon: "🔎" }))
 ];
 
@@ -209,7 +211,7 @@ export default function LinkBoard() {
     if (!board) return;
     const w = newWidget(kind, column ?? shortestColumn(board), engine);
     change((b) => ({ ...b, widgets: [...b.widgets, w] }));
-    if (kind !== "rss" && kind !== "todo" && kind !== "search") setEditing(w.id);
+    if (kind !== "rss" && kind !== "todo" && kind !== "search" && kind !== "mangel") setEditing(w.id);
     setAddOpen(null);
   };
 
@@ -510,7 +512,7 @@ function WidgetCard({
               {w.view === "ikoner" ? "☰" : "▦"}
             </button>
           )}
-          {w.kind !== "todo" && w.kind !== "search" && (
+          {w.kind !== "todo" && w.kind !== "search" && w.kind !== "mangel" && (
             <button type="button" className={`lb-icon${editing ? " on" : ""}`} onClick={() => onEdit(!editing)} aria-pressed={editing} title={editing ? "Ferdig" : "Rediger"} aria-label={editing ? "Ferdig" : "Rediger"}>
               {editing ? "✓" : "✎"}
             </button>
@@ -580,6 +582,7 @@ function WidgetCard({
             {w.kind === "todo" && <TodoBody tab={tab} setTab={setTab} />}
             {w.kind === "rss" && <RssBody tab={tab} editing={editing} setTab={setTab} />}
             {w.kind === "search" && <SearchBody tab={tab} />}
+            {w.kind === "mangel" && <MangelWidget />}
           </div>
         </>
       )}
@@ -614,9 +617,11 @@ function WidgetMenu({
       <button type="button" role="menuitem" className="lb-pop-item" onClick={onRename}>
         Gi nytt navn
       </button>
-      <button type="button" role="menuitem" className="lb-pop-item" onClick={onAddTab}>
-        Legg til fane
-      </button>
+      {widget.kind !== "mangel" && (
+        <button type="button" role="menuitem" className="lb-pop-item" onClick={onAddTab}>
+          Legg til fane
+        </button>
+      )}
       {widget.kind === "links" && (
         <div className="lb-menu-sec">
           <span>Visning</span>
