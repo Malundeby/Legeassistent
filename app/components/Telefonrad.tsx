@@ -123,6 +123,7 @@ export default function Telefonrad({ initialOpenId = null }: { initialOpenId?: s
 
       <input
         className="tool-search-input case-search"
+        aria-label="Søk i telefonråd"
         type="search"
         placeholder="Søk, for eksempel feber, øye eller resept"
         value={query}

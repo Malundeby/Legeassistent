@@ -298,6 +298,7 @@ export default function Takstkartotek() {
               <input
                 type="text"
                 placeholder="Søk etter takstkode eller beskrivelse …"
+                aria-label="Søk i takstkartoteket"
                 autoComplete="off"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

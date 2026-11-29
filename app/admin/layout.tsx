@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/supabase/adminAuth";
 
 const SECTIONS = ["Lenker", "Kalkulatorer", "Verktøy", "Pasientinformasjon", "Oversikter", "Takster"];
 
+export const metadata = { title: "Admin · Legeassistent", robots: { index: false } };
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAdmin();
   if (!user) {

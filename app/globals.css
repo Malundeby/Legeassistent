@@ -2885,3 +2885,41 @@ ul li::marker {
 .profile-status.error {
   color: #b42318;
 }
+
+.tab-loading {
+  margin: 24px 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.date-picker-loading {
+  display: inline-block;
+  min-width: 150px;
+  height: 38px;
+}
+
+.notfound-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 16px;
+}
+.notfound-tools a {
+  color: var(--primary);
+  text-decoration: none;
+  padding: 4px 0;
+}
+.notfound-tools a:hover {
+  text-decoration: underline;
+}
+.cta-link {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+.cta-link:hover {
+  filter: brightness(1.08);
+}

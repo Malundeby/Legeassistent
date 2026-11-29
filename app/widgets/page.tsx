@@ -1,17 +1,6 @@
-import LinkBoard from "../components/LinkBoard";
+import { redirect } from "next/navigation";
 
+// The old widget page is now the Lenker tab; /widgets opens the Widgets tab.
 export default function WidgetsPage() {
-  return (
-    <main>
-      <header>
-        <h1>Mine Widgets</h1>
-        <p>Notater og huskelister - alt på ett sted</p>
-        <p className="header-tagline">Drag & drop for å organisere</p>
-      </header>
-      <LinkBoard />
-      <p className="footer-note">
-        Uten innlogging lagres siden bare i nettleseren. Innlogget lagres den på kontoen din.
-      </p>
-    </main>
-  );
+  redirect("/?fane=widgets");
 }

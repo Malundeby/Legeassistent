@@ -1,7 +1,7 @@
 import scoringToolsData from "../../data/scoring-tools.json";
 import calculatorsData from "../../data/calculators.json";
 import calculatorsNewData from "../../data/calculators-new.json";
-import { specialCalcIdToTab } from "./specialCalculators";
+import { specialCalcIdToTab, specialCalcTabTitle } from "./specialCalculators";
 
 export interface ToolOption {
   label: string;
@@ -178,4 +178,28 @@ export function toolAliasExists(toolAlias: ToolAlias): boolean {
   return toolAlias.type === "score"
     ? scoringToolIds.has(toolAlias.id)
     : calculatorIds.has(toolAlias.id) || specialCalcIds.has(toolAlias.id);
+}
+/** Display name for a tool alias, or null when it does not exist. */
+export function toolName(alias: ToolAlias): string | null {
+  if (alias.type === "score") return scoringToolRegistry.find((t) => t.id === alias.id)?.name ?? null;
+  const special = specialCalcIdToTab[alias.id];
+  if (special) return specialCalcTabTitle[special];
+  return calculatorRegistry.find((c) => c.id === alias.id)?.name ?? null;
+}
+
+/** One link per existing tool (the first slug that points to it), sorted by name. */
+export function listToolLinks(): { slug: string; name: string; type: ToolAliasType }[] {
+  const seen = new Set<string>();
+  const out: { slug: string; name: string; type: ToolAliasType }[] = [];
+  for (const [slug, alias] of Object.entries(toolAliases)) {
+    const key = `${alias.type}:${alias.id}`;
+    if (seen.has(key) || !toolAliasExists(alias)) continue;
+    const name = toolName(alias);
+    const plain = name?.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "").toLowerCase();
+    if (!name || seen.has(`name:${plain}`)) continue;
+    seen.add(key);
+    seen.add(`name:${plain}`);
+    out.push({ slug, name, type: alias.type });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, "nb"));
 }

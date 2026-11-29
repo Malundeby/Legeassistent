@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  listToolLinks,
+  toolName,
   calculatorRegistry,
   resolveToolSlug,
   scoringToolRegistry,
@@ -28,5 +30,17 @@ describe("toolRegistry", () => {
     expect(madrsAlias && toolAliasExists(madrsAlias)).toBe(true);
     expect(fibAlias && toolAliasExists(fibAlias)).toBe(true);
     expect(resolveToolSlug("norrisk-2")).toBeNull();
+  });
+});
+
+describe("tool links and names", () => {
+  it("lists each tool once with a name and a working slug", () => {
+    const links = listToolLinks();
+    expect(links.length).toBeGreaterThan(20);
+    expect(new Set(links.map((l) => l.name)).size).toBe(links.length);
+    for (const l of links) expect(toolName(resolveToolSlug(l.slug)!)).toBe(l.name);
+  });
+  it("names special calculators", () => {
+    expect(toolName(resolveToolSlug("pregnancy-calculator")!)).toBe("Svangerskapsmodulen");
   });
 });

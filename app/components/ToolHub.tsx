@@ -4,14 +4,21 @@
 import { useMemo, useState, useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import ComboBox from "./ComboBox";
-import DatePickerField from "./DatePickerField";
+import dynamic from "next/dynamic";
 import LinkBoard from "./LinkBoard";
-import HealthWidgets from "./HealthWidgets";
-import Telefonrad from "./Telefonrad";
-import Kasuistikker from "./Kasuistikker";
-import Frasekatalog from "./fraser/Frasekatalog";
-import Takstkartotek from "./Takstkartotek";
-import PdfHoverPreview from "./PdfHoverPreview";
+
+// Tabs other than Lenker load their code when first opened, so the start page
+// downloads less (Takstkartotek alone carries about 80 kB of tariff data).
+const tabLoading = () => <p className="tab-loading">Laster …</p>;
+const DatePickerField = dynamic(() => import("./DatePickerField"), {
+  loading: () => <span className="date-picker-loading" aria-hidden />
+});
+const HealthWidgets = dynamic(() => import("./HealthWidgets"), { loading: tabLoading });
+const Telefonrad = dynamic(() => import("./Telefonrad"), { loading: tabLoading });
+const Kasuistikker = dynamic(() => import("./Kasuistikker"), { loading: tabLoading });
+const Frasekatalog = dynamic(() => import("./fraser/Frasekatalog"), { loading: tabLoading });
+const Takstkartotek = dynamic(() => import("./Takstkartotek"), { loading: tabLoading });
+const PdfHoverPreview = dynamic(() => import("./PdfHoverPreview"), { ssr: false });
 import {
   formatNorwegianDate,
   isoWeekNumber
@@ -67,6 +74,20 @@ const tabs: Record<TabKey, string> = {
   kasuistikker: "Kasuistikker",
   fraser: "Fraser"
 };
+/** Tab names in the address (/?fane=widgets), so a reload or a shared link opens the same tab. */
+const tabSlugs: Record<TabKey, string> = {
+  guides: "lenker",
+  widgets: "widgets",
+  tools: "kalkulatorer",
+  resources: "verktoy",
+  patientinfo: "pasientinformasjon",
+  overviews: "oversikter",
+  takster: "takster",
+  helsesekretaer: "helsesekretaer",
+  kasuistikker: "kasuistikker",
+  fraser: "fraser"
+};
+
 const tabOrder: TabKey[] = ["guides", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
 
 interface ResourceCardVariant {
@@ -663,6 +684,24 @@ export default function ToolHub(
   useEffect(() => {
     if (activeTab === "fraser") setFraserMounted(true);
   }, [activeTab]);
+
+  // On the start page, the open tab follows ?fane= in the address. The writer runs
+  // before the reader on mount, so it only starts once the address has been read.
+  const tabFromUrlRead = useRef(false);
+  useEffect(() => {
+    if (!tabFromUrlRead.current || window.location.pathname !== "/") return;
+    const url = new URL(window.location.href);
+    if (activeTab === "guides") url.searchParams.delete("fane");
+    else url.searchParams.set("fane", tabSlugs[activeTab]);
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [activeTab]);
+  useEffect(() => {
+    if (initialTab || window.location.pathname !== "/") return;
+    const slug = new URLSearchParams(window.location.search).get("fane");
+    const key = (Object.keys(tabSlugs) as TabKey[]).find((k) => tabSlugs[k] === slug);
+    if (key) setActiveTab(key);
+    tabFromUrlRead.current = true;
+  }, [initialTab]);
   // Item to open when arriving from search in the Helsesekretær or Kasuistikker tab.
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [activeToolId, setActiveToolId] = useState(initialTool ?? "");

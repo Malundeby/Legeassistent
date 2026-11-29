@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { preload } from "react-dom";
 import { version as pdfjsVersion } from "pdfjs-dist/package.json";
 import PdfUtfyller from "@/app/components/skjema/PdfUtfyller";
@@ -20,8 +21,22 @@ export default async function SkjemaPage({
 
   if (!url) {
     return (
-      <main style={{ padding: 24 }}>
-        <p>Ingen PDF valgt.</p>
+      <main>
+        <header>
+          <h1>Fyll ut skjema</h1>
+          <p>Ingen PDF er valgt.</p>
+        </header>
+        <div className="section" style={{ marginTop: 20 }}>
+          <p style={{ marginTop: 0 }}>
+            Trykk på et PDF skjema i fanene Verktøy, Pasientinformasjon eller Oversikter. Da åpnes det her,
+            klart til utfylling, signering og utskrift.
+          </p>
+          <p style={{ marginBottom: 0 }}>
+            <Link href="/?fane=verktoy" className="cta-link">
+              Gå til Verktøy
+            </Link>
+          </p>
+        </div>
       </main>
     );
   }
