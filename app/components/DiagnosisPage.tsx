@@ -1,7 +1,10 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { buildIndex, search, type IcpcCode, type IcpcData, type IcpcIndex } from "@/lib/icpcSearch";
+import { favorites, topUsed, withCopy, withStar, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
+import { countIcpcCopy, loadIcpcUsage, saveIcpcStar } from "@/app/utils/icpcUsageStore";
+import { useProfile } from "./useProfile";
 import "./Diagnoser.css";
 
 /**
@@ -28,7 +31,7 @@ function loadIndex(): Promise<IcpcIndex> {
   return cached;
 }
 
-function CopyButton({ code }: { code: string }) {
+function CopyButton({ code, onCopied }: { code: string; onCopied?: (code: string) => void }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -39,6 +42,7 @@ function CopyButton({ code }: { code: string }) {
         try {
           await navigator.clipboard.writeText(code);
           setDone(true);
+          onCopied?.(code);
           setTimeout(() => setDone(false), 1500);
         } catch {
           /* clipboard not allowed */
@@ -48,6 +52,24 @@ function CopyButton({ code }: { code: string }) {
       title="Kopier koden"
     >
       {done ? "Kopiert ✓" : "Kopier"}
+    </button>
+  );
+}
+
+function StarButton({ code, starred, onToggle }: { code: string; starred: boolean; onToggle: (code: string) => void }) {
+  return (
+    <button
+      type="button"
+      className={`dg-star${starred ? " on" : ""}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle(code);
+      }}
+      aria-pressed={starred}
+      aria-label={starred ? `Fjern ${code} fra favoritter` : `Legg ${code} til i favoritter`}
+      title={starred ? "Fjern fra favoritter" : "Legg til i favoritter"}
+    >
+      {starred ? "★" : "☆"}
     </button>
   );
 }
@@ -140,6 +162,67 @@ function Details({ c, onPick }: { c: IcpcCode; onPick: (code: string) => void })
   );
 }
 
+function CodeRow({
+  c,
+  via,
+  copies,
+  list,
+  open,
+  setOpen,
+  chapter,
+  starred,
+  onStar,
+  onCopied,
+  onPick
+}: {
+  c: IcpcCode;
+  via?: string;
+  copies?: number;
+  list: string;
+  open: string | null;
+  setOpen: (key: string | null) => void;
+  chapter: (c: IcpcCode) => string;
+  starred: (code: string) => boolean;
+  onStar?: (code: string) => void;
+  onCopied: (code: string) => void;
+  onPick: (code: string) => void;
+}) {
+  const key = `${list}:${c.c}`;
+  const isOpen = open === key;
+  const toggle = () => setOpen(isOpen ? null : key);
+  return (
+    <li className={isOpen ? "open" : undefined}>
+      <div
+        className="dg-row"
+        role="button"
+        tabIndex={0}
+        aria-expanded={isOpen}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+      >
+        <span className={`dg-code dg-${c.k}`}>{c.c}</span>
+        <span className="dg-title">
+          <strong>{c.t}</strong>
+          <small>
+            {KIND_LABEL[c.k]} · {chapter(c)}
+            {via && <> · treff: «{via}»</>}
+            {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
+          </small>
+        </span>
+        {onStar && <StarButton code={c.c} starred={starred(c.c)} onToggle={onStar} />}
+        <CopyButton code={c.c} onCopied={onCopied} />
+      </div>
+      {isOpen && <Details c={c} onPick={onPick} />}
+    </li>
+  );
+}
+
 export default function DiagnosisPage() {
   const [index, setIndex] = useState<IcpcIndex | null>(null);
   const [error, setError] = useState(false);
@@ -163,8 +246,61 @@ export default function DiagnosisPage() {
 
   useEffect(() => {
     // Open the result straight away when the search is a single exact code.
-    if (hits.length > 0 && hits[0].code.c.toLowerCase() === deferred.trim().toLowerCase()) setOpen(hits[0].code.c);
+    if (hits.length > 0 && hits[0].code.c.toLowerCase() === deferred.trim().toLowerCase()) setOpen(`s:${hits[0].code.c}`);
   }, [hits, deferred]);
+
+  // Favourites and copy counts, only for signed-in users.
+  const { user } = useProfile();
+  const userId = user?.id ?? null;
+  const [usage, setUsage] = useState<Map<string, IcpcUsage>>(() => new Map());
+  useEffect(() => {
+    let alive = true;
+    setUsage(new Map());
+    if (userId) loadIcpcUsage(userId).then((u) => alive && setUsage(u));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  const byCode = useMemo(() => new Map(index?.data.codes.map((c) => [c.c, c]) ?? []), [index]);
+  const favCodes = useMemo(() => favorites(usage).flatMap((c) => byCode.get(c) ?? []), [usage, byCode]);
+  const topCodes = useMemo(
+    () => topUsed(usage).flatMap((u): [IcpcCode, number][] => (byCode.has(u.code) ? [[byCode.get(u.code)!, u.copies]] : [])),
+    [usage, byCode]
+  );
+
+  const toggleStar = useCallback(
+    (code: string) => {
+      if (!userId) return;
+      const starred = !usage.get(code)?.starred;
+      setUsage((u) => withStar(u, code, starred));
+      saveIcpcStar(userId, code, starred).then((err) => {
+        if (err) setUsage((u) => withStar(u, code, !starred));
+      });
+    },
+    [userId, usage]
+  );
+
+  const copied = useCallback(
+    (code: string) => {
+      if (!userId) return;
+      setUsage((u) => withCopy(u, code));
+      void countIcpcCopy(code);
+    },
+    [userId]
+  );
+
+  /** Props shared by every row; `list` keeps the same code in two lists from opening together. */
+  const rowProps = (list: string) => ({
+    list,
+    open,
+    setOpen,
+    chapter: (c: IcpcCode) => index?.data.chapters[c.c[0]] ?? "",
+    starred: (code: string) => usage.get(code)?.starred === true,
+    onStar: user ? toggleStar : undefined,
+    onCopied: copied,
+    onPick: pick
+  });
 
   const pick = (code: string) => {
     setQuery(code);
@@ -187,7 +323,7 @@ export default function DiagnosisPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && hits[0]) setOpen(hits[0].code.c);
+            if (e.key === "Enter" && hits[0]) setOpen(`s:${hits[0].code.c}`);
             if (e.key === "Escape") setQuery("");
           }}
           placeholder="F.eks. forkjølelse, svie ved vannlating, L84"
@@ -202,53 +338,62 @@ export default function DiagnosisPage() {
       {!index && !error && <p className="dg-muted">Laster kodeverket …</p>}
 
       {index && !query.trim() && (
-        <div className="dg-empty">
-          <p className="dg-muted">Prøv for eksempel:</p>
-          <div className="dg-examples">
-            {EXAMPLES.map((x) => (
-              <button key={x} type="button" onClick={() => pick(x)}>
-                {x}
-              </button>
-            ))}
+        <>
+          {user && (
+            <>
+              <section className="dg-group">
+                <h3>★ Favoritter</h3>
+                {favCodes.length === 0 ? (
+                  <p className="dg-muted">Trykk ☆ ved en diagnose for å legge den til her.</p>
+                ) : (
+                  <ul className="dg-list">
+                    {favCodes.map((c) => (
+                      <CodeRow key={c.c} c={c} {...rowProps("f")} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="dg-group">
+                <h3>Mest brukt</h3>
+                {topCodes.length === 0 ? (
+                  <p className="dg-muted">Dine {TOP_USED} mest kopierte koder vises her.</p>
+                ) : (
+                  <ul className="dg-list">
+                    {topCodes.map(([c, n]) => (
+                      <CodeRow key={c.c} c={c} copies={n} {...rowProps("t")} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
+          {user === null && (
+            <p className="dg-muted dg-login">
+              <a href="/login">Logg inn</a> for å lagre favoritter og se dine mest brukte koder.
+            </p>
+          )}
+          <div className="dg-empty">
+            <p className="dg-muted">Prøv for eksempel:</p>
+            <div className="dg-examples">
+              {EXAMPLES.map((x) => (
+                <button key={x} type="button" onClick={() => pick(x)}>
+                  {x}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {index && query.trim() && hits.length === 0 && <p className="dg-muted">Ingen koder passer. Prøv et annet ord eller et synonym.</p>}
 
-      <ul className="dg-list">
-        {hits.map(({ code: c, via }) => {
-          const isOpen = open === c.c;
-          return (
-            <li key={c.c} className={isOpen ? "open" : undefined}>
-              <div
-                className="dg-row"
-                role="button"
-                tabIndex={0}
-                aria-expanded={isOpen}
-                onClick={() => setOpen(isOpen ? null : c.c)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setOpen(isOpen ? null : c.c);
-                  }
-                }}
-              >
-                <span className={`dg-code dg-${c.k}`}>{c.c}</span>
-                <span className="dg-title">
-                  <strong>{c.t}</strong>
-                  <small>
-                    {KIND_LABEL[c.k]} · {index?.data.chapters[c.c[0]] ?? ""}
-                    {via && <> · treff: «{via}»</>}
-                  </small>
-                </span>
-                <CopyButton code={c.c} />
-              </div>
-              {isOpen && <Details c={c} onPick={pick} />}
-            </li>
-          );
-        })}
-      </ul>
+      {index && query.trim() && hits.length > 0 && (
+        <ul className="dg-list">
+          {hits.map(({ code: c, via }) => (
+            <CodeRow key={c.c} c={c} via={via} {...rowProps("s")} />
+          ))}
+        </ul>
+      )}
 
       {index && (
         <p className="dg-source">

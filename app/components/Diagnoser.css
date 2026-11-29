@@ -192,3 +192,47 @@
     white-space: normal;
   }
 }
+
+/* Favourites and most used (signed-in users). */
+.dg-group {
+  margin-top: 16px;
+}
+.dg-group h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--heading);
+}
+.dg-group .dg-list {
+  margin-top: 0;
+}
+.dg-group .dg-muted {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.dg-login {
+  font-size: 14px;
+}
+.dg-login a {
+  color: var(--primary-dark);
+}
+.dg-star {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dg-star:hover {
+  background: rgba(var(--shade-rgb), 0.06);
+}
+.dg-star.on {
+  color: #d99a00;
+}
+.dg-star:focus-visible {
+  outline: 2px solid var(--focus);
+}
