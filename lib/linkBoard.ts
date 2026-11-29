@@ -334,6 +334,23 @@ export function newWidget(kind: WidgetKind, column: number, engine?: string): Bo
   return { id: newId(), kind, title, column, color: "standard", collapsed: false, tabs: [tab], activeTab: tab.id };
 }
 
+/** A copy of `list` with the item at `from` moved to `to`. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || from >= list.length) return list;
+  const out = [...list];
+  const [item] = out.splice(from, 1);
+  out.splice(clamp(to, 0, out.length), 0, item);
+  return out;
+}
+
+/**
+ * Where a dragged row lands: the number of the other rows whose middle is
+ * above the pointer. `mids` are the rows' middles before the drag started.
+ */
+export function dropIndex(mids: number[], from: number, y: number): number {
+  return mids.filter((m, i) => i !== from && m < y).length;
+}
+
 /** The column with the fewest widgets, for adding new ones. */
 export function shortestColumn(board: Board): number {
   const counts = Array.from({ length: board.columns }, () => 0);

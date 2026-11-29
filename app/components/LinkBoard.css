@@ -553,6 +553,25 @@
   align-items: center;
   gap: 4px;
 }
+.lb-drag-handle {
+  flex: none;
+  width: 18px;
+  text-align: center;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  font-size: 15px;
+  line-height: 26px;
+}
+.lb-drag-handle:active {
+  cursor: grabbing;
+}
+.lb-edit-links li.lb-dragging {
+  background: rgba(var(--primary-rgb), 0.12);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(var(--shade-rgb), 0.18);
+}
 .lb-edit-links input {
   flex: 1;
   min-width: 0;

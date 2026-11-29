@@ -19,6 +19,8 @@ import {
   moveWidget,
   newId,
   newWidget,
+  moveItem,
+  dropIndex,
   engineForLink,
   SEARCH_ENGINES,
   searchEngine,
@@ -777,6 +779,34 @@ function LinksBody({
       return { ...t, links: l };
     });
 
+  // Dragging a row by its handle. Works with mouse, pen and touch. The list is
+  // shown in the new order while dragging and saved when the pointer is let go.
+  const listRef = useRef<HTMLUListElement>(null);
+  const mids = useRef<number[]>([]);
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  const startDrag = (e: React.PointerEvent<HTMLElement>, i: number) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    mids.current = [...(listRef.current?.children ?? [])].map((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+    setDrag({ from: i, over: i });
+  };
+  const dragMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!drag) return;
+    const over = dropIndex(mids.current, drag.from, e.clientY);
+    if (over !== drag.over) setDrag({ ...drag, over });
+  };
+  const endDrag = () => {
+    if (drag && drag.over !== drag.from) {
+      const { from, over } = drag;
+      setTab((t) => ({ ...t, links: moveItem(t.links ?? [], from, over) }));
+    }
+    setDrag(null);
+  };
+
   if (!editing) {
     if (links.length === 0) return <p className="lb-empty">Ingen lenker ennå. Trykk ✎ for å legge til.</p>;
     if (view === "ikoner") {
@@ -826,9 +856,20 @@ function LinksBody({
 
   return (
     <div className="lb-edit">
-      <ul className="lb-edit-links">
-        {links.map((l, i) => (
-          <li key={l.id}>
+      <ul className="lb-edit-links" ref={listRef}>
+        {(drag ? moveItem(links, drag.from, drag.over) : links).map((l, i) => (
+          <li key={l.id} className={drag && links[drag.from]?.id === l.id ? "lb-dragging" : undefined}>
+            <span
+              className="lb-drag-handle"
+              title="Dra for å flytte"
+              aria-hidden="true"
+              onPointerDown={(e) => startDrag(e, i)}
+              onPointerMove={dragMove}
+              onPointerUp={endDrag}
+              onPointerCancel={() => setDrag(null)}
+            >
+              ⠿
+            </span>
             <Favicon url={l.url} />
             <input
               value={l.title}
