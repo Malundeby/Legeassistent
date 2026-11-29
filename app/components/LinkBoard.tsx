@@ -26,6 +26,7 @@ import {
   type Board,
   type BoardTab,
   type BoardWidget,
+  type LinkView,
   type WidgetColor,
   type WidgetKind
 } from "@/lib/linkBoard";
@@ -489,6 +490,17 @@ function WidgetCard({
           <h3 onDoubleClick={() => setRenaming(true)}>{w.title}</h3>
         )}
         <div className="lb-w-actions">
+          {w.kind === "links" && !editing && (
+            <button
+              type="button"
+              className="lb-icon"
+              onClick={() => change((x) => ({ ...x, view: x.view === "ikoner" ? undefined : "ikoner" }))}
+              title={w.view === "ikoner" ? "Vis som liste" : "Vis som ikoner"}
+              aria-label={w.view === "ikoner" ? "Vis som liste" : "Vis som ikoner"}
+            >
+              {w.view === "ikoner" ? "☰" : "▦"}
+            </button>
+          )}
           {w.kind !== "todo" && (
             <button type="button" className={`lb-icon${editing ? " on" : ""}`} onClick={() => onEdit(!editing)} aria-pressed={editing} title={editing ? "Ferdig" : "Rediger"} aria-label={editing ? "Ferdig" : "Rediger"}>
               {editing ? "✓" : "✎"}
@@ -521,6 +533,7 @@ function WidgetCard({
                   setMenu(false);
                 }}
                 onColor={(c) => change((x) => ({ ...x, color: c }))}
+                onView={(v) => change((x) => ({ ...x, view: v === "ikoner" ? "ikoner" : undefined }))}
                 onMove={(c) => {
                   onMove(c);
                   setMenu(false);
@@ -552,7 +565,7 @@ function WidgetCard({
             />
           )}
           <div className="lb-w-body">
-            {w.kind === "links" && <LinksBody tab={tab} editing={editing} setTab={setTab} />}
+            {w.kind === "links" && <LinksBody tab={tab} editing={editing} setTab={setTab} view={w.view ?? "liste"} />}
             {w.kind === "notes" && <NotesBody tab={tab} editing={editing} setTab={setTab} onStartEdit={() => onEdit(true)} />}
             {w.kind === "todo" && <TodoBody tab={tab} setTab={setTab} />}
             {w.kind === "rss" && <RssBody tab={tab} editing={editing} setTab={setTab} />}
@@ -570,6 +583,7 @@ function WidgetMenu({
   onRename,
   onAddTab,
   onColor,
+  onView,
   onMove,
   onDelete
 }: {
@@ -579,6 +593,7 @@ function WidgetMenu({
   onRename: () => void;
   onAddTab: () => void;
   onColor: (c: WidgetColor) => void;
+  onView: (v: LinkView) => void;
   onMove: (column: number) => void;
   onDelete: () => void;
 }) {
@@ -591,6 +606,18 @@ function WidgetMenu({
       <button type="button" role="menuitem" className="lb-pop-item" onClick={onAddTab}>
         Legg til fane
       </button>
+      {widget.kind === "links" && (
+        <div className="lb-menu-sec">
+          <span>Visning</span>
+          <div className="lb-seg small">
+            {(["liste", "ikoner"] as const).map((v) => (
+              <button key={v} type="button" className={(widget.view ?? "liste") === v ? "on" : ""} onClick={() => onView(v)}>
+                {v === "liste" ? "☰ Liste" : "▦ Ikoner"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="lb-menu-sec">
         <span>Farge</span>
         <div className="lb-swatches">
@@ -676,7 +703,44 @@ function Favicon({ url }: { url: string }) {
   );
 }
 
-function LinksBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; setTab: (fn: (t: BoardTab) => BoardTab) => void }) {
+/** A large icon for the icon view. Sites with only a small favicon get it centred on a tile; without one, a letter. */
+function AppIcon({ url, title }: { url: string; title: string }) {
+  const host = linkHost(url);
+  const [state, setState] = useState<"loading" | "big" | "small" | "broken">(host ? "loading" : "broken");
+  const letter = (title.trim()[0] ?? "?").toUpperCase();
+  const hue = sourceHue(host ?? title);
+  if (state === "broken" || !host) {
+    return (
+      <span className="lb-app-icon lb-app-letter" style={{ ["--app-h" as string]: String(hue) }} aria-hidden="true">
+        {isPdfUrl(url) ? "📄" : letter}
+      </span>
+    );
+  }
+  return (
+    <span className={`lb-app-icon${state === "small" ? " lb-app-small" : ""}`} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`}
+        alt=""
+        loading="lazy"
+        onLoad={(e) => setState(e.currentTarget.naturalWidth >= 48 ? "big" : "small")}
+        onError={() => setState("broken")}
+      />
+    </span>
+  );
+}
+
+function LinksBody({
+  tab,
+  editing,
+  setTab,
+  view
+}: {
+  tab: BoardTab;
+  editing: boolean;
+  setTab: (fn: (t: BoardTab) => BoardTab) => void;
+  view: LinkView;
+}) {
   const links = tab.links ?? [];
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -704,9 +768,22 @@ function LinksBody({ tab, editing, setTab }: { tab: BoardTab; editing: boolean; 
     });
 
   if (!editing) {
-    return links.length === 0 ? (
-      <p className="lb-empty">Ingen lenker ennå. Trykk ✎ for å legge til.</p>
-    ) : (
+    if (links.length === 0) return <p className="lb-empty">Ingen lenker ennå. Trykk ✎ for å legge til.</p>;
+    if (view === "ikoner") {
+      return (
+        <ul className="lb-icons">
+          {links.map((l) => (
+            <li key={l.id}>
+              <a href={isPdfUrl(l.url) ? skjemaHref(l.url, l.title) : l.url} target="_blank" rel="noopener noreferrer" title={`${l.title}\n${l.url}`}>
+                <AppIcon url={l.url} title={l.title} />
+                <span>{l.title}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    return (
       <ul className="lb-links">
         {links.map((l) => (
           <li key={l.id}>

@@ -86,3 +86,18 @@ describe("news filter and feed groups", () => {
     expect(b!.widgets[0].tabs[0].filter).toBe("guideline");
   });
 });
+
+describe("link view", () => {
+  it("keeps the icon view for link widgets only", () => {
+    const b = cleanBoard({
+      v: 2,
+      columns: 2,
+      widgets: [
+        { id: "a", kind: "links", column: 0, view: "ikoner", tabs: [{ id: "t", links: [] }] },
+        { id: "b", kind: "notes", column: 1, view: "ikoner", tabs: [{ id: "u", text: "" }] },
+        { id: "c", kind: "links", column: 0, view: "rart", tabs: [{ id: "v", links: [] }] }
+      ]
+    })!;
+    expect(b.widgets.map((w) => w.view)).toEqual(["ikoner", undefined, undefined]);
+  });
+});
