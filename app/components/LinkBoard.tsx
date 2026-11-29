@@ -26,12 +26,14 @@ import {
   type Board,
   type BoardTab,
   type BoardWidget,
+  type TodoItem,
   type WidgetColor,
   type WidgetKind
 } from "@/lib/linkBoard";
 import { BOARD_BACKGROUNDS, backgroundById } from "@/lib/boardBackgrounds";
 import { renderMarkdown, safeHref } from "@/lib/miniMarkdown";
 import { htmlToMarkdown } from "@/lib/htmlToMarkdown";
+import { daysUntil, dueInfo, isDueDate, sortByDue } from "@/lib/dueDate";
 import type { FeedItem } from "@/lib/feeds";
 import { ago, loadNews, sourceHue } from "@/lib/newsClient";
 import { defaultLinkBoxes } from "@/app/utils/toolHubLinks";
@@ -883,10 +885,61 @@ function NotesBody({ tab, editing, setTab, onStartEdit }: { tab: BoardTab; editi
   );
 }
 
+/** A date picker opened from a small button; the native picker works well on phones. */
+function DueButton({ value, onChange, label, className }: { value?: string; onChange: (v: string | undefined) => void; label: React.ReactNode; className: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <span className="lb-due-wrap">
+      <button
+        type="button"
+        className={className}
+        title={value ? dueInfo(value).title + ". Trykk for å endre." : "Legg til frist"}
+        aria-label={value ? `Endre frist, ${dueInfo(value).title}` : "Legg til frist"}
+        onClick={() => {
+          const el = ref.current;
+          if (!el) return;
+          try {
+            el.showPicker();
+          } catch {
+            el.focus();
+            el.click();
+          }
+        }}
+      >
+        {label}
+      </button>
+      <input
+        ref={ref}
+        type="date"
+        className="lb-due-input"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={value ?? ""}
+        onChange={(e) => onChange(isDueDate(e.target.value) ? e.target.value : undefined)}
+      />
+    </span>
+  );
+}
+
 function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) => BoardTab) => void }) {
   const items = tab.items ?? [];
   const [text, setText] = useState("");
+  const [newDue, setNewDue] = useState<string | undefined>();
   const done = items.filter((i) => i.done).length;
+  const sorted = useMemo(() => sortByDue(items), [items]);
+  const open = items.filter((i) => !i.done && i.due);
+  const overdue = open.filter((i) => daysUntil(i.due!) < 0).length;
+  const today = open.filter((i) => daysUntil(i.due!) === 0).length;
+  const setItem = (id: string, patch: Partial<TodoItem>) =>
+    setTab((t) => ({
+      ...t,
+      items: (t.items ?? []).map((x) => {
+        if (x.id !== id) return x;
+        const next = { ...x, ...patch };
+        if (!next.due) delete next.due;
+        return next;
+      })
+    }));
   return (
     <div className="lb-todo">
       {items.length > 0 && (
@@ -894,18 +947,43 @@ function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) =
           <span style={{ width: `${(done / items.length) * 100}%` }} />
         </div>
       )}
+      {(overdue > 0 || today > 0) && (
+        <p className="lb-due-summary">
+          {overdue > 0 && <span className="lb-due lb-due-over">{overdue} over fristen</span>}
+          {today > 0 && <span className="lb-due lb-due-idag">{today} i dag</span>}
+        </p>
+      )}
       <ul>
-        {items.map((it) => (
-          <li key={it.id} className={it.done ? "done" : ""}>
-            <label>
-              <input type="checkbox" checked={it.done} onChange={() => setTab((t) => ({ ...t, items: (t.items ?? []).map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)) }))} />
-              <span>{it.text}</span>
-            </label>
-            <button type="button" onClick={() => setTab((t) => ({ ...t, items: (t.items ?? []).filter((x) => x.id !== it.id) }))} aria-label="Fjern">
-              ×
-            </button>
-          </li>
-        ))}
+        {sorted.map((it) => {
+          const info = it.due ? dueInfo(it.due) : null;
+          return (
+            <li key={it.id} className={it.done ? "done" : ""}>
+              <label>
+                <input type="checkbox" checked={it.done} onChange={() => setItem(it.id, { done: !it.done })} />
+                <span>{it.text}</span>
+              </label>
+              <DueButton
+                value={it.due}
+                onChange={(v) => setItem(it.id, { due: v })}
+                className={info ? `lb-due lb-due-${it.done ? "done" : info.level}` : "lb-due-add"}
+                label={info ? info.label : "📅"}
+              />
+              {it.due && (
+                <button type="button" className="lb-due-clear" onClick={() => setItem(it.id, { due: undefined })} aria-label="Fjern frist" title="Fjern frist">
+                  ⌫
+                </button>
+              )}
+              <button
+                type="button"
+                className="lb-todo-del"
+                onClick={() => setTab((t) => ({ ...t, items: (t.items ?? []).filter((x) => x.id !== it.id) }))}
+                aria-label="Fjern"
+              >
+                ×
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <form
         className="lb-todo-add"
@@ -913,11 +991,20 @@ function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) =
           e.preventDefault();
           const v = text.trim();
           if (!v) return;
-          setTab((t) => ({ ...t, items: [...(t.items ?? []), { id: newId("i"), text: v.slice(0, 500), done: false }] }));
+          const item: TodoItem = { id: newId("i"), text: v.slice(0, 500), done: false };
+          if (newDue) item.due = newDue;
+          setTab((t) => ({ ...t, items: [...(t.items ?? []), item] }));
           setText("");
+          setNewDue(undefined);
         }}
       >
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ny oppgave" aria-label="Ny oppgave" />
+        <DueButton
+          value={newDue}
+          onChange={setNewDue}
+          className={newDue ? `lb-due lb-due-${dueInfo(newDue).level}` : "lb-due-add lb-due-add-new"}
+          label={newDue ? dueInfo(newDue).label : "📅 Frist"}
+        />
       </form>
       {done > 0 && (
         <button type="button" className="lb-link-btn" onClick={() => setTab((t) => ({ ...t, items: (t.items ?? []).filter((x) => !x.done) }))}>
