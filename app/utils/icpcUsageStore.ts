@@ -1,0 +1,29 @@
+import { createClient } from "@/lib/supabase/client";
+import { cleanUsage, isIcpcCode, type IcpcUsage } from "@/lib/icpcUsage";
+
+/**
+ * The signed-in user's starred ICPC-2 codes and copy counts in public.user_icpc
+ * (sql/0017). Row level security limits every query to the user's own rows.
+ */
+
+export async function loadIcpcUsage(userId: string): Promise<Map<string, IcpcUsage>> {
+  const { data, error } = await createClient()
+    .from("user_icpc")
+    .select("code, starred, copies, last_copied_at")
+    .eq("user_id", userId);
+  return error ? new Map() : cleanUsage(data);
+}
+
+export async function saveIcpcStar(userId: string, code: string, starred: boolean): Promise<string | null> {
+  if (!isIcpcCode(code)) return "Ugyldig kode";
+  const { error } = await createClient()
+    .from("user_icpc")
+    .upsert({ user_id: userId, code, starred, updated_at: new Date().toISOString() }, { onConflict: "user_id,code" });
+  return error ? error.message : null;
+}
+
+export async function countIcpcCopy(code: string): Promise<string | null> {
+  if (!isIcpcCode(code)) return "Ugyldig kode";
+  const { error } = await createClient().rpc("icpc_copied", { p_code: code });
+  return error ? error.message : null;
+}
