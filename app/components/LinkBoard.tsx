@@ -19,6 +19,8 @@ import {
   moveWidget,
   newId,
   newWidget,
+  searchEngine,
+  searchUrl,
   setColumns,
   shortestColumn,
   updateTab,
@@ -65,7 +67,8 @@ const KIND_LABELS: { kind: WidgetKind; label: string; hint: string; icon: string
   { kind: "links", label: "Lenker", hint: "En liste med lenker, med faner om du vil", icon: "🔗" },
   { kind: "notes", label: "Notater", hint: "Tekst med overskrifter, lister og lenker", icon: "📝" },
   { kind: "todo", label: "Oppgaver", hint: "En enkel huskeliste", icon: "☑️" },
-  { kind: "rss", label: "Nyheter", hint: "Siste saker fra Tidsskriftet, FHI og Helsedirektoratet", icon: "📰" }
+  { kind: "rss", label: "Nyheter", hint: "Siste saker fra Tidsskriftet, FHI og Helsedirektoratet", icon: "📰" },
+  { kind: "search", label: "Søk i RELIS", hint: "Søk i RELIS sine spørsmål og svar om legemidler", icon: "🔎" }
 ];
 
 type DropTarget = { column: number; beforeId: string | null };
@@ -202,7 +205,7 @@ export default function LinkBoard() {
     if (!board) return;
     const w = newWidget(kind, column ?? shortestColumn(board));
     change((b) => ({ ...b, widgets: [...b.widgets, w] }));
-    if (kind !== "rss" && kind !== "todo") setEditing(w.id);
+    if (kind !== "rss" && kind !== "todo" && kind !== "search") setEditing(w.id);
     setAddOpen(null);
   };
 
@@ -503,7 +506,7 @@ function WidgetCard({
               {w.view === "ikoner" ? "☰" : "▦"}
             </button>
           )}
-          {w.kind !== "todo" && (
+          {w.kind !== "todo" && w.kind !== "search" && (
             <button type="button" className={`lb-icon${editing ? " on" : ""}`} onClick={() => onEdit(!editing)} aria-pressed={editing} title={editing ? "Ferdig" : "Rediger"} aria-label={editing ? "Ferdig" : "Rediger"}>
               {editing ? "✓" : "✎"}
             </button>
@@ -571,6 +574,7 @@ function WidgetCard({
             {w.kind === "notes" && <NotesBody tab={tab} editing={editing} setTab={setTab} onStartEdit={() => onEdit(true)} />}
             {w.kind === "todo" && <TodoBody tab={tab} setTab={setTab} />}
             {w.kind === "rss" && <RssBody tab={tab} editing={editing} setTab={setTab} />}
+            {w.kind === "search" && <SearchBody tab={tab} />}
           </div>
         </>
       )}
@@ -1089,6 +1093,36 @@ function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) =
         </button>
       )}
     </div>
+  );
+}
+
+/** A search box that opens the search on the site itself (RELIS), in a new tab. */
+function SearchBody({ tab }: { tab: BoardTab }) {
+  const engine = searchEngine(tab.engine);
+  const [q, setQ] = useState("");
+  return (
+    <form
+      className="lb-search"
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const url = searchUrl(engine.id, q);
+        if (url) window.open(url, "_blank", "noopener,noreferrer");
+      }}
+    >
+      <input
+        type="search"
+        value={q}
+        maxLength={300}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={engine.placeholder}
+        aria-label={`Søk i ${engine.name}`}
+        enterKeyHint="search"
+      />
+      <button type="submit" disabled={!q.trim()}>
+        Søk
+      </button>
+    </form>
   );
 }
 

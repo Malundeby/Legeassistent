@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_FEEDS, cleanBoard, cleanUrl, filterWords, matchesFilter, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, type Board } from "./linkBoard";
+import { BUILTIN_FEEDS, cleanBoard, cleanUrl, filterWords, matchesFilter, columnWidgets, defaultBoard, moveWidget, newWidget, setColumns, shortestColumn, searchUrl, type Board } from "./linkBoard";
 
 const board = (): Board => ({
   v: 2,
@@ -58,11 +58,11 @@ describe("link board", () => {
     expect(b.widgets.find((w) => w.id === "d")!.column).toBe(1);
   });
 
-  it("builds the default board with a news widget", () => {
+  it("builds the default board with a RELIS search and a news widget", () => {
     const b = defaultBoard([{ title: "Medisin", items: [{ label: "RELIS", url: "https://relis.no/" }] }], 4);
-    expect(b.widgets).toHaveLength(2);
-    expect(b.widgets[1].kind).toBe("rss");
-    expect(b.widgets[1].tabs[0].feeds).toContain("hdir");
+    expect(b.widgets.map((w) => w.kind)).toEqual(["search", "links", "rss"]);
+    expect(b.widgets[0].column).toBe(0);
+    expect(b.widgets[2].tabs[0].feeds).toContain("hdir");
   });
 });
 
@@ -99,5 +99,23 @@ describe("link view", () => {
       ]
     })!;
     expect(b.widgets.map((w) => w.view)).toEqual(["ikoner", undefined, undefined]);
+  });
+
+  it("keeps search widgets and builds the RELIS search address", () => {
+    const b = cleanBoard({
+      v: 2,
+      columns: 2,
+      widgets: [
+        { kind: "search", tabs: [{ engine: "relis" }] },
+        { kind: "search", tabs: [{ engine: "ukjent" }] }
+      ]
+    })!;
+    expect(b.widgets.map((w) => [w.kind, w.title, w.tabs[0].engine])).toEqual([
+      ["search", "RELIS", "relis"],
+      ["search", "RELIS", "relis"]
+    ]);
+    expect(searchUrl("relis", "  metformin amming ")).toBe("https://relis.no/sok/?cases%5Bquery%5D=metformin%20amming");
+    expect(searchUrl("relis", "a&b=c")).toBe("https://relis.no/sok/?cases%5Bquery%5D=a%26b%3Dc");
+    expect(searchUrl("relis", "   ")).toBeNull();
   });
 });
