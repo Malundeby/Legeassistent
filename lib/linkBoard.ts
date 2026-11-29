@@ -115,6 +115,22 @@ export const SEARCH_ENGINES: {
     placeholder: "Søk i Koble, f.eks. amoksicillin",
     hosts: ["koble.info"],
     url: (q) => `https://koble.info/legemidler/?name=${encodeURIComponent(q)}`
+  },
+  {
+    id: "felleskatalogen",
+    name: "Felleskatalogen",
+    hint: "Preparater, pakninger og preparatomtaler",
+    placeholder: "Søk i Felleskatalogen, f.eks. Glucophage",
+    hosts: ["felleskatalogen.no"],
+    url: (q) => `https://www.felleskatalogen.no/medisin/sok?sokord=${encodeURIComponent(q)}`
+  },
+  {
+    id: "lmh",
+    name: "Legemiddelhåndboka",
+    hint: "Norsk legemiddelhåndbok: terapi og legemidler",
+    placeholder: "Søk i Legemiddelhåndboka, f.eks. metformin",
+    hosts: ["legemiddelhandboka.no"],
+    url: (q) => `https://www.legemiddelhandboka.no/search?term=${encodeURIComponent(q)}`
   }
 ];
 

@@ -120,7 +120,11 @@ describe("link view", () => {
     expect(searchUrl("koble", "amoksicillin mikstur")).toBe("https://koble.info/legemidler/?name=amoksicillin%20mikstur");
     expect(engineForLink("https://www.relis.no/")?.id).toBe("relis");
     expect(engineForLink("https://koble.info/legemidler")?.id).toBe("koble");
-    expect(engineForLink("https://felleskatalogen.no/")).toBeNull();
+    expect(engineForLink("https://www.felleskatalogen.no/medisin")?.id).toBe("felleskatalogen");
+    expect(engineForLink("https://www.legemiddelhandboka.no/")?.id).toBe("lmh");
+    expect(engineForLink("https://nhi.no/")).toBeNull();
+    expect(searchUrl("felleskatalogen", "Glucophage")).toBe("https://www.felleskatalogen.no/medisin/sok?sokord=Glucophage");
+    expect(searchUrl("lmh", "metformin amming")).toBe("https://www.legemiddelhandboka.no/search?term=metformin%20amming");
     expect(engineForLink("/skjema")).toBeNull();
     const k = newWidget("search", 1, "koble");
     expect([k.title, k.tabs[0].engine]).toEqual(["Koble", "koble"]);

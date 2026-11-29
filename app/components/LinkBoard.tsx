@@ -20,6 +20,7 @@ import {
   newId,
   newWidget,
   engineForLink,
+  SEARCH_ENGINES,
   searchEngine,
   searchUrl,
   setColumns,
@@ -69,8 +70,7 @@ const KIND_LABELS: { kind: WidgetKind; label: string; hint: string; icon: string
   { kind: "notes", label: "Notater", hint: "Tekst med overskrifter, lister og lenker", icon: "📝" },
   { kind: "todo", label: "Oppgaver", hint: "En enkel huskeliste", icon: "☑️" },
   { kind: "rss", label: "Nyheter", hint: "Siste saker fra Tidsskriftet, FHI og Helsedirektoratet", icon: "📰" },
-  { kind: "search", engine: "relis", label: "Søk i RELIS", hint: "Søk i RELIS sine spørsmål og svar om legemidler", icon: "🔎" },
-  { kind: "search", engine: "koble", label: "Søk i Koble", hint: "Søk etter legemidler til barn i Koble", icon: "🧒" }
+  ...SEARCH_ENGINES.map((e) => ({ kind: "search" as const, engine: e.id, label: `Søk i ${e.name}`, hint: e.hint, icon: "🔎" }))
 ];
 
 type DropTarget = { column: number; beforeId: string | null };
