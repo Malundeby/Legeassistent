@@ -9,7 +9,7 @@
 //     not touched by the service worker at all.
 //
 // Bump CACHE_NAME when the strategy changes; old caches are deleted on activate.
-const CACHE_NAME = "legeassistent-v2";
+const CACHE_NAME = "legeassistent-v3";
 const OFFLINE_URL = "/";
 
 self.addEventListener("install", (event) => {

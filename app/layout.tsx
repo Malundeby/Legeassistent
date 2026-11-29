@@ -8,7 +8,10 @@ import { PREFS_INIT_SCRIPT } from "@/lib/profile";
 export const metadata: Metadata = {
   title: "Legeassistent",
   description: "Kliniske verktøy for rask bruk i konsultasjon.",
-  manifest: "/manifest.webmanifest"
+  manifest: "/manifest.webmanifest",
+  icons: {
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }]
+  }
 };
 
 export const viewport = {
