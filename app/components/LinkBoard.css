@@ -853,6 +853,41 @@
   gap: 14px;
 }
 
+/* Search widget (RELIS): a field and a button, the search opens on the site */
+.lb-search {
+  display: flex;
+  gap: 6px;
+}
+.lb-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  background: var(--panel, #fff);
+  color: var(--text);
+}
+.lb-search input:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.lb-search button {
+  padding: 7px 14px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.lb-search button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 @media (max-width: 600px) {
   /* Menus fill the width of the screen instead of hanging off the edge. */
   .lb-bar-actions .lb-pop,

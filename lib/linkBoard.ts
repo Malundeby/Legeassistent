@@ -7,7 +7,7 @@
 
 import { isDueDate } from "./dueDate";
 
-export type WidgetKind = "links" | "notes" | "todo" | "rss";
+export type WidgetKind = "links" | "notes" | "todo" | "rss" | "search";
 
 export interface BoardLink {
   id: string;
@@ -32,6 +32,8 @@ export interface BoardTab {
   feeds?: string[];
   /** News filter: comma separated words; an item is shown if any of them is in its title or summary. */
   filter?: string;
+  /** Search widgets: id from SEARCH_ENGINES. */
+  engine?: string;
 }
 
 export const WIDGET_COLORS = ["standard", "gra", "bla", "gronn", "gul", "rod", "lilla", "mork"] as const;
@@ -87,6 +89,25 @@ export const BUILTIN_FEEDS: { id: string; name: string; url: string; group: Feed
   { id: "ema", name: "EMA", url: "https://www.ema.europa.eu/en/news.xml", group: "Myndigheter", note: "legemidler i EU" },
   { id: "fda", name: "FDA", url: "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/drugs/rss.xml", group: "Myndigheter", note: "legemidler i USA" }
 ];
+
+/** Sites a search widget can search. The search opens on the site itself, in a new tab. */
+export const SEARCH_ENGINES: { id: string; name: string; hint: string; placeholder: string; url: (q: string) => string }[] = [
+  {
+    id: "relis",
+    name: "RELIS",
+    hint: "Spørsmål og svar om legemidler fra RELIS",
+    placeholder: "Søk i RELIS, f.eks. metformin amming",
+    url: (q) => `https://relis.no/sok/?cases%5Bquery%5D=${encodeURIComponent(q)}`
+  }
+];
+
+export const searchEngine = (id: string | undefined) => SEARCH_ENGINES.find((e) => e.id === id) ?? SEARCH_ENGINES[0];
+
+/** Address that searches for `query`, or null when the query is empty. */
+export function searchUrl(engineId: string | undefined, query: string): string | null {
+  const q = query.trim().slice(0, 300);
+  return q ? searchEngine(engineId).url(q) : null;
+}
 
 /** Words in a news filter, lower case. */
 export function filterWords(filter: string | undefined): string[] {
@@ -159,6 +180,8 @@ function cleanTab(raw: unknown, kind: WidgetKind): BoardTab | null {
         return item;
       })
       .filter((i): i is TodoItem => i !== null);
+  } else if (kind === "search") {
+    tab.engine = searchEngine(str(r.engine, 40)).id;
   } else {
     tab.feeds = (Array.isArray(r.feeds) ? r.feeds : [])
       .map(cleanFeed)
@@ -173,7 +196,8 @@ function cleanTab(raw: unknown, kind: WidgetKind): BoardTab | null {
 export function cleanWidget(raw: unknown, columns: number): BoardWidget | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const kind: WidgetKind = r.kind === "notes" || r.kind === "todo" || r.kind === "rss" ? r.kind : "links";
+  const kind: WidgetKind =
+    r.kind === "notes" || r.kind === "todo" || r.kind === "rss" || r.kind === "search" ? r.kind : "links";
   const tabs = (Array.isArray(r.tabs) ? r.tabs : [])
     .slice(0, MAX_TABS)
     .map((t) => cleanTab(t, kind))
@@ -218,7 +242,8 @@ export const DEFAULT_TITLES: Record<WidgetKind, string> = {
   links: "Lenker",
   notes: "Notater",
   todo: "Oppgaver",
-  rss: "Nyheter"
+  rss: "Nyheter",
+  search: "RELIS"
 };
 
 export function emptyTab(kind: WidgetKind, name = ""): BoardTab {
@@ -226,6 +251,7 @@ export function emptyTab(kind: WidgetKind, name = ""): BoardTab {
   if (kind === "links") return { id, name, links: [] };
   if (kind === "notes") return { id, name, text: "" };
   if (kind === "todo") return { id, name, items: [] };
+  if (kind === "search") return { id, name, engine: SEARCH_ENGINES[0].id };
   return { id, name, feeds: [] };
 }
 
@@ -294,6 +320,7 @@ export function defaultBoard(boxes: { title: string; items: { label: string; url
   const news = newWidget("rss", boxes.length % columns);
   news.tabs[0].feeds = BUILTIN_FEEDS.filter((f) => f.group === "Norsk").map((f) => f.url);
   widgets.push(news);
+  widgets.unshift(newWidget("search", 0));
   return { v: 2, columns, background: "standard", transparency: 0, widgets };
 }
 
