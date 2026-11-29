@@ -1,38 +1,51 @@
-import { inkHex, type Ink } from "@/lib/drawing";
+"use client";
 
-/** Font size, line height and padding of a stamp, in PDF points at normal size. */
-export const STAMP = { size: 9, line: 1.25, pad: 4, border: 1.2 };
+import { useEffect, useMemo, useState } from "react";
+import { type Ink } from "@/lib/drawing";
+import { STAMP, renderStamp, stampSizePt } from "@/lib/stampImage";
+
+export { STAMP };
 
 /**
- * A doctor's stamp: a framed block of centred lines, the first in bold. Used on
- * the profile page as a preview and on PDF forms. `pxPerPt` scales it.
+ * A doctor's stamp: a framed block of centred lines, the first in bold, with a
+ * worn rubber-stamp look. Used on the profile page as a preview and on PDF forms.
+ * `pxPerPt` and `scale` set the size; with `fill` it fills its box instead.
  */
-export default function StampView({ text, ink, pxPerPt = 96 / 72, scale = 1 }: { text: string; ink: Ink; pxPerPt?: number; scale?: number }) {
-  const lines = text.split("\n");
-  const color = inkHex(ink);
+export default function StampView({
+  text,
+  ink,
+  pxPerPt = 96 / 72,
+  scale = 1,
+  fill = false
+}: {
+  text: string;
+  ink: Ink;
+  pxPerPt?: number;
+  scale?: number;
+  fill?: boolean;
+}) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const k = pxPerPt * scale;
+  const res = Math.min(10, Math.max(3, Math.ceil(k * (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1))));
+  const size = useMemo(() => (mounted ? stampSizePt(text) : null), [mounted, text]);
+  const src = useMemo(() => {
+    if (!mounted || !size) return "";
+    return renderStamp(text, ink, size.w, size.h, res).toDataURL("image/png");
+  }, [mounted, size, text, ink, res]);
+  if (!size || !src) return <span className="stamp-view" aria-hidden="true" />;
   return (
-    <div
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
       className="stamp-view"
-      style={{
-        color,
-        borderColor: color,
-        borderWidth: `${Math.max(1, STAMP.border * k)}px`,
-        padding: `${STAMP.pad * k}px`,
-        fontSize: `${STAMP.size * k}px`,
-        lineHeight: `${STAMP.size * STAMP.line * k}px`
-      }}
-    >
-      {lines.map((l, i) => (
-        <div key={i} className={i === 0 ? "stamp-first" : undefined}>
-          {l || " "}
-        </div>
-      ))}
-    </div>
+      src={src}
+      alt={text.replace(/\n/g, ", ")}
+      draggable={false}
+      style={fill ? { width: "100%", height: "100%" } : { width: `${size.w * k}px`, height: `${size.h * k}px` }}
+    />
   );
 }
 
 export const STAMP_CSS = `
-.stamp-view{box-sizing:border-box;display:inline-block;border-style:solid;border-radius:2px;font-family:Helvetica,Arial,sans-serif;text-align:center;white-space:pre;background:transparent}
-.stamp-first{font-weight:700}
+.stamp-view{display:inline-block;vertical-align:top;user-select:none}
 `;
