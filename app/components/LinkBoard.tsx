@@ -26,13 +26,13 @@ import {
   type Board,
   type BoardTab,
   type BoardWidget,
-  type LinkView,
   type WidgetColor,
   type WidgetKind
 } from "@/lib/linkBoard";
 import { BOARD_BACKGROUNDS, backgroundById } from "@/lib/boardBackgrounds";
 import { renderMarkdown, safeHref } from "@/lib/miniMarkdown";
 import { htmlToMarkdown } from "@/lib/htmlToMarkdown";
+import type { LinkView } from "@/lib/linkBoard";
 import type { FeedItem } from "@/lib/feeds";
 import { ago, loadNews, sourceHue } from "@/lib/newsClient";
 import { defaultLinkBoxes } from "@/app/utils/toolHubLinks";
