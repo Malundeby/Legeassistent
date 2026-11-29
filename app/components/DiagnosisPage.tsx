@@ -2,8 +2,8 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildIndex, icpcKind, KIND_TAG, search, type IcpcCode, type IcpcData, type IcpcIndex } from "@/lib/icpcSearch";
-import { favoriteGroups, groupNames, topUsed, withCopy, withGroup, withRenamedGroup, withStar, MAX_GROUP, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
-import { countIcpcCopy, loadIcpcUsage, renameIcpcGroup, saveIcpcGroup, saveIcpcStar } from "@/app/utils/icpcUsageStore";
+import { favoriteGroups, groupNames, topUsed, withCopy, withGroup, withRenamedGroup, withStar, withoutCopies, MAX_GROUP, TOP_USED, type IcpcUsage } from "@/lib/icpcUsage";
+import { countIcpcCopy, loadIcpcUsage, renameIcpcGroup, resetIcpcCopies, saveIcpcGroup, saveIcpcStar } from "@/app/utils/icpcUsageStore";
 import { useProfile } from "./useProfile";
 import "./Diagnoser.css";
 
@@ -241,7 +241,8 @@ function CodeRow({
   onStar,
   onCopied,
   onPick,
-  extra
+  extra,
+  compact = false
 }: {
   c: IcpcCode;
   via?: string;
@@ -256,12 +257,14 @@ function CodeRow({
   onPick: (code: string) => void;
   /** Shown before the star, e.g. the group picker. */
   extra?: ReactNode;
+  /** One short line: no chapter line, copy count at the end. */
+  compact?: boolean;
 }) {
   const key = `${list}:${c.c}`;
   const isOpen = open === key;
   const toggle = () => setOpen(isOpen ? null : key);
   return (
-    <li className={isOpen ? "open" : undefined}>
+    <li className={[isOpen && "open", compact && "compact"].filter(Boolean).join(" ") || undefined}>
       <div
         className="dg-row"
         role="button"
@@ -281,12 +284,19 @@ function CodeRow({
           <strong>
             {c.t} <span className={`dg-tag dg-tag-${icpcKind(c.c)}`}>[{KIND_TAG[icpcKind(c.c)]}]</span>
           </strong>
-          <small>
-            {chapter(c)}
-            {via && <> · treff: «{via}»</>}
-            {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
-          </small>
+          {!compact && (
+            <small>
+              {chapter(c)}
+              {via && <> · treff: «{via}»</>}
+              {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
+            </small>
+          )}
         </span>
+        {compact && copies !== undefined && (
+          <span className="dg-count" title={`Kopiert ${copies} ${copies === 1 ? "gang" : "ganger"}`}>
+            {copies}×
+          </span>
+        )}
         {extra}
         {onStar && <StarButton code={c.c} starred={starred(c.c)} onToggle={onStar} />}
         <CopyButton code={c.c} onCopied={onCopied} />
@@ -411,6 +421,16 @@ export default function DiagnosisPage() {
     [userId, usage]
   );
 
+  const resetTop = useCallback(() => {
+    if (!userId) return;
+    if (!window.confirm("Nullstille Mest brukt? Tellingen av kopierte koder starter på nytt. Favoritter og grupper beholdes.")) return;
+    const before = usage;
+    setUsage((u) => withoutCopies(u));
+    resetIcpcCopies(userId).then((err) => {
+      if (err) setUsage(before);
+    });
+  }, [userId, usage]);
+
   const copied = useCallback(
     (code: string) => {
       if (!userId) return;
@@ -527,13 +547,20 @@ export default function DiagnosisPage() {
                 )}
               </section>
               <section className="dg-group">
-                <h3>Mest brukt</h3>
+                <div className="dg-group-head">
+                  <h3>Mest brukt</h3>
+                  {topCodes.length > 0 && (
+                    <button type="button" className="dg-more" onClick={resetTop}>
+                      Nullstill
+                    </button>
+                  )}
+                </div>
                 {topCodes.length === 0 ? (
                   <p className="dg-muted">Dine {TOP_USED} mest kopierte koder vises her.</p>
                 ) : (
-                  <ul className="dg-list">
+                  <ul className="dg-list dg-compact">
                     {topCodes.map(([c, n]) => (
-                      <CodeRow key={c.c} c={c} copies={n} {...rowProps("t")} />
+                      <CodeRow key={c.c} c={c} copies={n} compact {...rowProps("t")} onStar={undefined} />
                     ))}
                   </ul>
                 )}

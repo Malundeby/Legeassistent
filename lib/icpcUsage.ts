@@ -126,3 +126,10 @@ export function withRenamedGroup(usage: Map<string, IcpcUsage>, from: string, to
   for (const [code, u] of next) if (u.group === from) next.set(code, { ...u, group: target });
   return next;
 }
+
+/** A new map with every copy count set to zero; stars and groups stay. */
+export function withoutCopies(usage: Map<string, IcpcUsage>): Map<string, IcpcUsage> {
+  const next = new Map<string, IcpcUsage>();
+  for (const [code, u] of usage) next.set(code, { ...u, copies: 0, lastCopiedAt: null });
+  return next;
+}

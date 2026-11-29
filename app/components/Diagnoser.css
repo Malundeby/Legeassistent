@@ -310,6 +310,8 @@ span.dg-group-pick button {
   .dg-group-pick {
     max-width: 120px;
   }
+}
+
 /* Kind label after the code name: [Symptomdiagnose], [Prosesskode], [Sykdomsdiagnose] */
 .dg-tag {
   font-weight: 400;
@@ -346,4 +348,90 @@ span.dg-group-pick button {
   display: inline-block;
   width: 10px;
   font-size: 11px;
+}
+
+/* Favourite groups as rounded panels, rows inside separated by thin lines */
+.dg-subgroup {
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 4px 6px 6px;
+  overflow: hidden;
+}
+.dg-subgroup h4 {
+  margin: 4px 8px 2px;
+}
+.dg-subgroup .dg-list {
+  gap: 0;
+  margin: 0;
+}
+.dg-subgroup .dg-list > li {
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.dg-subgroup .dg-list > li + li {
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0;
+}
+.dg-subgroup .dg-list > li.open {
+  background: rgba(var(--shade-rgb), 0.03);
+}
+
+/* Mest brukt: a compact list in one rounded panel */
+.dg-compact {
+  gap: 0;
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 2px 4px;
+  overflow: hidden;
+}
+.dg-compact > li {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.dg-compact > li + li {
+  border-top: 1px solid var(--border-soft);
+}
+.dg-compact .dg-row {
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 10px;
+}
+.dg-compact .dg-code {
+  min-width: 38px;
+  padding: 2px 5px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.dg-compact .dg-title strong {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-compact .dg-tag {
+  font-size: 12px;
+}
+.dg-count {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dg-compact .dg-copy {
+  padding: 3px 8px;
+  font-size: 12.5px;
+}
+.dg-compact .dg-details {
+  padding-left: 58px;
+}
+@media (max-width: 600px) {
+  .dg-compact .dg-details {
+    padding-left: 14px;
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanGroup, cleanUsage, favoriteGroups, favorites, groupNames, isIcpcCode, topUsed, withCopy, withGroup, withRenamedGroup, withStar } from "./icpcUsage";
+import { cleanGroup, cleanUsage, favoriteGroups, favorites, groupNames, isIcpcCode, topUsed, withCopy, withGroup, withRenamedGroup, withStar, withoutCopies } from "./icpcUsage";
 
 describe("ICPC-2 favourites and copy counts", () => {
   it("accepts only real code shapes", () => {
@@ -72,5 +72,13 @@ describe("ICPC-2 favourites and copy counts", () => {
     expect(m.get("P76")?.group).toBe("Psyke");
     m = withRenamedGroup(m, "Luftveier", "  ");
     expect(favoriteGroups(m).map((g) => g.name)).toEqual(["Psyke", null]);
+  });
+
+  it("resets the copy counts but keeps stars and groups", () => {
+    let m = withGroup(withCopy(cleanUsage([]), "R74"), "R74", "Luftveier");
+    m = withCopy(m, "L84");
+    m = withoutCopies(m);
+    expect(topUsed(m)).toEqual([]);
+    expect(m.get("R74")).toMatchObject({ starred: true, group: "Luftveier", copies: 0 });
   });
 });

@@ -46,3 +46,13 @@ export async function renameIcpcGroup(userId: string, from: string, to: string |
     .eq("grp", from);
   return error ? error.message : null;
 }
+
+/** Set all of the user's copy counts to zero (Mest brukt starts again). */
+export async function resetIcpcCopies(userId: string): Promise<string | null> {
+  const { error } = await createClient()
+    .from("user_icpc")
+    .update({ copies: 0, last_copied_at: null, updated_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .gt("copies", 0);
+  return error ? error.message : null;
+}
