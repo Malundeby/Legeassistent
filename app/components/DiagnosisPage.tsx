@@ -241,8 +241,7 @@ function CodeRow({
   onStar,
   onCopied,
   onPick,
-  extra,
-  compact = false
+  extra
 }: {
   c: IcpcCode;
   via?: string;
@@ -257,14 +256,12 @@ function CodeRow({
   onPick: (code: string) => void;
   /** Shown before the star, e.g. the group picker. */
   extra?: ReactNode;
-  /** One short line: no chapter line, copy count at the end. */
-  compact?: boolean;
 }) {
   const key = `${list}:${c.c}`;
   const isOpen = open === key;
   const toggle = () => setOpen(isOpen ? null : key);
   return (
-    <li className={[isOpen && "open", compact && "compact"].filter(Boolean).join(" ") || undefined}>
+    <li className={isOpen ? "open" : undefined}>
       <div
         className="dg-row"
         role="button"
@@ -284,19 +281,12 @@ function CodeRow({
           <strong>
             {c.t} <span className={`dg-tag dg-tag-${icpcKind(c.c)}`}>[{KIND_TAG[icpcKind(c.c)]}]</span>
           </strong>
-          {!compact && (
-            <small>
-              {chapter(c)}
-              {via && <> · treff: «{via}»</>}
-              {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
-            </small>
-          )}
+          <small>
+            {chapter(c)}
+            {via && <> · treff: «{via}»</>}
+            {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
+          </small>
         </span>
-        {compact && copies !== undefined && (
-          <span className="dg-count" title={`Kopiert ${copies} ${copies === 1 ? "gang" : "ganger"}`}>
-            {copies}×
-          </span>
-        )}
         {extra}
         {onStar && <StarButton code={c.c} starred={starred(c.c)} onToggle={onStar} />}
         <CopyButton code={c.c} onCopied={onCopied} />
@@ -558,11 +548,16 @@ export default function DiagnosisPage() {
                 {topCodes.length === 0 ? (
                   <p className="dg-muted">Dine {TOP_USED} mest kopierte koder vises her.</p>
                 ) : (
-                  <ul className="dg-list dg-compact">
-                    {topCodes.map(([c, n]) => (
-                      <CodeRow key={c.c} c={c} copies={n} compact {...rowProps("t")} onStar={undefined} />
+                  <ol className="dg-top">
+                    {topCodes.map(([c, n], i) => (
+                      <li key={c.c} title={`${c.c} ${c.t}: kopiert ${n} ${n === 1 ? "gang" : "ganger"}`}>
+                        <span className="dg-rank">{i + 1}</span>
+                        <span className="dg-top-code">{c.c}</span>
+                        <span className="dg-top-name">{c.t}</span>
+                        <span className="dg-count">{n}×</span>
+                      </li>
                     ))}
-                  </ul>
+                  </ol>
                 )}
               </section>
             </>
