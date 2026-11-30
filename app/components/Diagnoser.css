@@ -497,3 +497,110 @@ span.dg-group-pick button {
     min-width: 0;
   }
 }
+
+/* A click on a row copies the code; ⓘ opens the details. */
+.dg-list > li.copied,
+.dg-top li.copied {
+  background: rgba(31, 122, 77, 0.08);
+}
+.dg-copied {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1f7a4d;
+  white-space: nowrap;
+}
+.dg-top li {
+  cursor: pointer;
+  border-radius: 8px;
+}
+.dg-top li:hover {
+  background: rgba(var(--shade-rgb), 0.04);
+}
+.dg-top li.copied .dg-count {
+  color: #1f7a4d;
+  font-weight: 600;
+}
+.dg-info {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-soft);
+  background: none;
+  color: var(--muted);
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dg-info:hover,
+.dg-info.on {
+  color: var(--primary-dark);
+  border-color: var(--border);
+  background: rgba(var(--primary-rgb), 0.08);
+}
+.dg-info:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+/* Favourite groups side by side, with short rows */
+.dg-favgrid {
+  columns: 250px;
+  column-gap: 10px;
+  margin-top: 8px;
+}
+.dg-favgrid .dg-subgroup {
+  margin: 0 0 10px;
+  break-inside: avoid;
+}
+.dg-row-compact {
+  gap: 8px;
+  padding: 5px 6px;
+  font-size: 14px;
+}
+.dg-row-compact .dg-code {
+  min-width: 34px;
+  padding: 2px 4px;
+  font-size: 12.5px;
+  border-radius: 6px;
+}
+.dg-row-compact .dg-title strong {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-row-compact .dg-kw {
+  margin-left: 4px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+.dg-row-compact .dg-star {
+  font-size: 16px;
+  padding: 2px 4px;
+  opacity: 0;
+}
+.dg-row-compact:hover .dg-star,
+.dg-row-compact .dg-star:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .dg-row-compact .dg-star {
+    opacity: 0.6;
+  }
+}
+.dg-row-compact .dg-copied {
+  font-size: 11.5px;
+}
+/* Only one group: the panel takes the full width and its rows flow in columns */
+.dg-favgrid.dg-single {
+  columns: auto;
+}
+.dg-favgrid.dg-single .dg-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  column-gap: 12px;
+}
+.dg-favgrid.dg-single .dg-list > li + li {
+  border-top: 0;
+}
