@@ -545,13 +545,14 @@ span.dg-group-pick button {
 
 /* Favourite groups side by side, with short rows */
 .dg-favgrid {
-  columns: 250px;
-  column-gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+  align-items: start;
   margin-top: 8px;
 }
 .dg-favgrid .dg-subgroup {
-  margin: 0 0 10px;
-  break-inside: avoid;
+  margin: 0;
 }
 .dg-row-compact {
   gap: 8px;
@@ -594,7 +595,7 @@ span.dg-group-pick button {
 }
 /* Only one group: the panel takes the full width and its rows flow in columns */
 .dg-favgrid.dg-single {
-  columns: auto;
+  grid-template-columns: minmax(0, 1fr);
 }
 .dg-favgrid.dg-single .dg-list {
   display: grid;
