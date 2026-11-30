@@ -127,6 +127,77 @@ function loadPdfJs() {
   return pdfjsPromise;
 }
 const PT_TO_PX = 96 / 72;
+
+/**
+ * Prints a PDF from the page itself, as one image per PDF page. Chrome's PDF
+ * viewer in a hidden frame often ignores print() and prints the whole web page,
+ * so we render the pages with pdf.js and let print CSS show only them.
+ */
+async function printPdfPages(pdfjs: any, bytes: Uint8Array) {
+  document.querySelectorAll("#pu-print, #pu-print-style").forEach((el) => el.remove());
+  const task = pdfjs.getDocument({ data: bytes.slice(), enableXfa: false });
+  const pdf = await task.promise;
+  const holder = document.createElement("div");
+  holder.id = "pu-print";
+  const urls: string[] = [];
+  let first: { w: number; h: number } | null = null;
+  try {
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      first ??= { w: base.width, h: base.height };
+      // About 200 dpi for A4, capped so big pages don't use too much memory.
+      const vp = page.getViewport({ scale: Math.min(200 / 72, 4200 / Math.max(base.width, base.height)) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(vp.width);
+      canvas.height = Math.ceil(vp.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, canvasContext: ctx, viewport: vp, intent: "print" }).promise;
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+      canvas.width = canvas.height = 0;
+      if (!blob) continue;
+      const src = URL.createObjectURL(blob);
+      urls.push(src);
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = "";
+      holder.appendChild(img);
+    }
+  } finally {
+    void task.destroy();
+  }
+  if (urls.length === 0) throw new Error("Kunne ikke lage utskriften.");
+  const style = document.createElement("style");
+  style.id = "pu-print-style";
+  style.textContent = `
+@media screen { #pu-print { display: none; } }
+@media print {
+  @page { size: ${first!.w}pt ${first!.h}pt; margin: 0; }
+  html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; height: auto !important; overflow: visible !important; }
+  body > *:not(#pu-print) { display: none !important; }
+  #pu-print { display: block !important; }
+  #pu-print img { display: block; width: 100vw; height: 100vh; object-fit: contain; break-after: page; page-break-after: always; }
+  #pu-print img:last-child { break-after: auto; page-break-after: auto; }
+}`;
+  document.head.appendChild(style);
+  document.body.appendChild(holder);
+  await Promise.all(Array.from(holder.querySelectorAll("img")).map((img) => img.decode().catch(() => undefined)));
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    window.removeEventListener("afterprint", cleanup);
+    holder.remove();
+    style.remove();
+    urls.forEach((u) => URL.revokeObjectURL(u));
+  };
+  window.addEventListener("afterprint", cleanup);
+  window.print();
+  // Some browsers return from print() before the dialog closes and never fire afterprint.
+  setTimeout(cleanup, 60 * 1000);
+}
 let nextId = 1;
 const newId = () => `m${nextId++}`;
 
@@ -798,34 +869,31 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
     URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
 
   const handlePrint = async () => {
+    if (busy) return;
     setBusy("print");
     try {
-      const blobUrl = toBlobUrl(await buildPdf());
-      const iframe = document.createElement("iframe");
-      iframe.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
-      iframe.src = blobUrl;
-      iframe.onload = () => {
-        setTimeout(() => {
-          try {
-            iframe.contentWindow?.focus();
-            iframe.contentWindow?.print();
-          } catch {
-            window.open(blobUrl, "_blank");
-          }
-        }, 300);
-      };
-      document.body.appendChild(iframe);
-      // Remove the copy from memory after a while.
-      setTimeout(() => {
-        iframe.remove();
-        URL.revokeObjectURL(blobUrl);
-      }, 10 * 60 * 1000);
+      await printPdfPages(pdfjsRef.current, await buildPdf());
     } catch (e) {
       alertError(e);
     } finally {
       setBusy("");
     }
   };
+
+  // Ctrl/Cmd+P prints the filled-in form, not the web page around it.
+  const printRef = useRef(handlePrint);
+  printRef.current = handlePrint;
+  useEffect(() => {
+    if (status !== "ready") return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        void printRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [status]);
 
   const handleDownload = async () => {
     setBusy("download");
