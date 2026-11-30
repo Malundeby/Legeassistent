@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { FetchError, fetchPublic } from "@/lib/safeFetch";
+import { clientKey, throttle } from "@/lib/email";
+import { pdfProxyAccess } from "@/lib/pdfProxy";
 
 /**
  * Fetches a public PDF from another site so the form filler (/skjema) can
@@ -12,6 +14,16 @@ export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("url");
   if (!raw) return NextResponse.json({ error: "Mangler url" }, { status: 400 });
+
+  // Only our own form filler may read PDFs through here. Someone who opens the
+  // address in a tab, or puts it in a frame, is sent to the original site, so
+  // other people's PDFs never appear as if they came from legeassistent.no.
+  const access = pdfProxyAccess(request.headers, request.nextUrl.origin, raw);
+  if (access.kind === "redirect") return NextResponse.redirect(access.to, 302);
+  if (access.kind === "deny") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!throttle(`pdf:${clientKey(request)}`, 30, 60 * 1000)) {
+    return NextResponse.json({ error: "For mange forespørsler. Prøv igjen om litt." }, { status: 429 });
+  }
 
   try {
     const { bytes } = await fetchPublic(raw, {
@@ -26,9 +38,12 @@ export async function GET(request: NextRequest) {
     return new NextResponse(bytes as BodyInit, {
       headers: {
         "Content-Type": "application/pdf",
-        "Cache-Control": "public, max-age=3600, s-maxage=86400",
+        "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": "inline"
+        "Content-Disposition": "inline",
+        // The answer depends on who asks (see pdfProxyAccess), so caches must keep them apart.
+        Vary: "Sec-Fetch-Dest, Sec-Fetch-Site",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox"
       }
     });
   } catch (e) {
