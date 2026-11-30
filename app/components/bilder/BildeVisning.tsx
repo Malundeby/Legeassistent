@@ -241,6 +241,19 @@ export default function BildeVisning({
     ...(draft ? [{ line: draft, cal: tool === "kalibrer" }] : [])
   ];
 
+  const centre = centreOf(all.map((i) => i.line));
+  const items = all.map(({ line, cal }) => ({
+    line,
+    cal,
+    color: cal ? CAL_COLOR : COLOR,
+    isSel: selected === line.id,
+    label: cal
+      ? marks.cal && line.id === marks.cal.line.id
+        ? `${formatLength(dist(line.a, line.b), per)} (referanse)`
+        : "referanse"
+      : formatLength(dist(line.a, line.b), per)
+  }));
+
   return (
     <div className="bv" role="dialog" aria-label="Bildevisning">
       <style>{CSS}</style>
@@ -346,61 +359,56 @@ export default function BildeVisning({
           />
           {size && (
             <svg className="bv-svg" width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`}>
-              {all.map(({ line, cal }) => {
-                const color = cal ? CAL_COLOR : COLOR;
-                const len = dist(line.a, line.b);
-                const label = cal
-                  ? marks.cal && line.id === marks.cal.line.id
-                    ? `${formatLength(len, per)} (referanse)`
-                    : "referanse"
-                  : formatLength(len, per);
-                const nx = len ? -(line.b.y - line.a.y) / len : 0;
-                const ny = len ? (line.b.x - line.a.x) / len : 0;
-                const tick = 7 * u;
-                const mx = (line.a.x + line.b.x) / 2;
-                const my = (line.a.y + line.b.y) / 2;
-                const isSel = selected === line.id;
+              {items.map(({ line, cal, color, isSel }) => (
+                <g key={line.id} data-line={line.id}>
+                  <line x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} stroke="#000" strokeOpacity={0.45} strokeWidth={3.5 * u} />
+                  <line
+                    x1={line.a.x}
+                    y1={line.a.y}
+                    x2={line.b.x}
+                    y2={line.b.y}
+                    stroke={color}
+                    strokeWidth={(isSel ? 2.5 : 1.5) * u}
+                    strokeDasharray={cal ? `${6 * u} ${4 * u}` : undefined}
+                  />
+                  <line x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} stroke="transparent" strokeWidth={16 * u} />
+                  {[line.a, line.b].map((p, i) => {
+                    const { nx, ny } = normal(line);
+                    return <line key={i} x1={p.x - nx * 7 * u} y1={p.y - ny * 7 * u} x2={p.x + nx * 7 * u} y2={p.y + ny * 7 * u} stroke={color} strokeWidth={1.5 * u} />;
+                  })}
+                </g>
+              ))}
+              {/* Labels after all lines, beside their own line, so no line runs through the text. */}
+              {items.map(({ line, color, label }) => {
+                const w = label.length * 7.8 + 12;
+                const at = labelPos(line, w, 22, u, centre, size.w, size.h);
                 return (
-                  <g key={line.id} data-line={line.id}>
-                    <line x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} stroke="#000" strokeOpacity={0.55} strokeWidth={5 * u} />
-                    <line
-                      x1={line.a.x}
-                      y1={line.a.y}
-                      x2={line.b.x}
-                      y2={line.b.y}
-                      stroke={color}
-                      strokeWidth={(isSel ? 3 : 2) * u}
-                      strokeDasharray={cal ? `${6 * u} ${4 * u}` : undefined}
-                    />
-                    <line x1={line.a.x} y1={line.a.y} x2={line.b.x} y2={line.b.y} stroke="transparent" strokeWidth={16 * u} />
-                    {[line.a, line.b].map((p, i) => (
-                      <line key={i} x1={p.x - nx * tick} y1={p.y - ny * tick} x2={p.x + nx * tick} y2={p.y + ny * tick} stroke={color} strokeWidth={2 * u} />
-                    ))}
-                    <g transform={`translate(${mx + nx * 14 * u}, ${my + ny * 14 * u}) scale(${u})`}>
-                      <rect x={-label.length * 3.9 - 6} y={-11} width={label.length * 7.8 + 12} height={22} rx={6} fill="rgba(0,0,0,.72)" />
-                      <text x={0} y={5} textAnchor="middle" fontSize={14} fontWeight={600} fill={color} fontFamily="system-ui, sans-serif">
-                        {label}
-                      </text>
-                    </g>
-                    {(isSel || cal) &&
-                      line !== draft &&
-                      (["a", "b"] as const).map((end) => (
-                        <circle
-                          key={end}
-                          data-line={line.id}
-                          data-end={end}
-                          cx={line[end].x}
-                          cy={line[end].y}
-                          r={7 * u}
-                          fill="#fff"
-                          stroke={color}
-                          strokeWidth={2 * u}
-                          className="bv-handle"
-                        />
-                      ))}
+                  <g key={`t${line.id}`} data-line={line.id} transform={`translate(${at.x}, ${at.y}) scale(${u})`}>
+                    <rect x={-w / 2} y={-11} width={w} height={22} rx={6} fill="rgba(0,0,0,.78)" />
+                    <text x={0} y={5} textAnchor="middle" fontSize={14} fontWeight={600} fill={color} fontFamily="system-ui, sans-serif">
+                      {label}
+                    </text>
                   </g>
                 );
               })}
+              {items.map(({ line, cal, color, isSel }) =>
+                isSel && line !== draft
+                  ? (["a", "b"] as const).map((end) => (
+                      <circle
+                        key={`${line.id}${end}`}
+                        data-line={line.id}
+                        data-end={end}
+                        cx={line[end].x}
+                        cy={line[end].y}
+                        r={7 * u}
+                        fill="#fff"
+                        stroke={color}
+                        strokeWidth={2 * u}
+                        className="bv-handle"
+                      />
+                    ))
+                  : null
+              )}
             </svg>
           )}
         </div>
@@ -432,6 +440,52 @@ export default function BildeVisning({
   );
 }
 
+/** Unit vector at right angles to the line, pointing up (or left for vertical lines). */
+function normal(line: Line) {
+  const len = dist(line.a, line.b);
+  if (!len) return { nx: 0, ny: -1 };
+  let nx = -(line.b.y - line.a.y) / len;
+  let ny = (line.b.x - line.a.x) / len;
+  if (ny > 0 || (ny === 0 && nx > 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  return { nx, ny };
+}
+
+/** Middle of all measurement lines: roughly where the lesion is. */
+function centreOf(lines: Line[]): Pt | null {
+  if (!lines.length) return null;
+  let x = 0;
+  let y = 0;
+  for (const l of lines) {
+    x += l.a.x + l.b.x;
+    y += l.a.y + l.b.y;
+  }
+  return { x: x / (lines.length * 2), y: y / (lines.length * 2) };
+}
+
+/**
+ * Centre of a label of w by h (label units, scaled by u): just past the end of
+ * its line that lies furthest from the lesion, so the text never covers what is
+ * measured. Kept inside the picture.
+ */
+function labelPos(line: Line, w: number, h: number, u: number, centre: Pt | null, W: number, H: number): Pt {
+  const len = dist(line.a, line.b);
+  const c = centre ?? { x: (line.a.x + line.b.x) / 2, y: (line.a.y + line.b.y) / 2 };
+  const end = dist(line.a, c) > dist(line.b, c) ? line.a : line.b;
+  const other = end === line.a ? line.b : line.a;
+  const dx = len ? (end.x - other.x) / len : 1;
+  const dy = len ? (end.y - other.y) / len : 0;
+  const d = (Math.abs(dx) * w) / 2 + (Math.abs(dy) * h) / 2 + 10;
+  const hw = (w / 2) * u;
+  const hh = (h / 2) * u;
+  return {
+    x: Math.max(hw, Math.min(W - hw, end.x + dx * d * u)),
+    y: Math.max(hh, Math.min(H - hh, end.y + dy * d * u))
+  };
+}
+
 /**
  * Draws the photo with its measurements at full resolution, for copying and
  * downloading. Line widths and labels scale with the picture's size.
@@ -446,20 +500,18 @@ export async function renderWithMarks(blob: Blob, marks: Marks): Promise<HTMLCan
   bmp.close();
   const per = mmPerPx(marks.cal);
   const u = Math.max(1, Math.max(c.width, c.height) / 900);
-  const draw = (line: Line, color: string, label: string, dashed: boolean) => {
-    const len = dist(line.a, line.b);
-    const nx = len ? -(line.b.y - line.a.y) / len : 0;
-    const ny = len ? (line.b.x - line.a.x) / len : 0;
+  const drawLine = (line: Line, color: string, dashed: boolean) => {
+    const { nx, ny } = normal(line);
     g.lineCap = "round";
     g.setLineDash([]);
-    g.strokeStyle = "rgba(0,0,0,.55)";
-    g.lineWidth = 5 * u;
+    g.strokeStyle = "rgba(0,0,0,.45)";
+    g.lineWidth = 3.5 * u;
     g.beginPath();
     g.moveTo(line.a.x, line.a.y);
     g.lineTo(line.b.x, line.b.y);
     g.stroke();
     g.strokeStyle = color;
-    g.lineWidth = 2 * u;
+    g.lineWidth = 1.5 * u;
     g.setLineDash(dashed ? [6 * u, 4 * u] : []);
     g.beginPath();
     g.moveTo(line.a.x, line.a.y);
@@ -472,21 +524,29 @@ export async function renderWithMarks(blob: Blob, marks: Marks): Promise<HTMLCan
       g.lineTo(p.x + nx * 7 * u, p.y + ny * 7 * u);
       g.stroke();
     }
+  };
+  const drawLabel = (line: Line, color: string, label: string) => {
     g.font = `600 ${14 * u}px system-ui, sans-serif`;
-    const w = g.measureText(label).width + 12 * u;
-    const mx = (line.a.x + line.b.x) / 2 + nx * 14 * u;
-    const my = (line.a.y + line.b.y) / 2 + ny * 14 * u;
-    g.fillStyle = "rgba(0,0,0,.72)";
+    const w = g.measureText(label).width / u + 12;
+    const at = labelPos(line, w, 22, u, centre, c.width, c.height);
+    g.fillStyle = "rgba(0,0,0,.78)";
     g.beginPath();
-    g.roundRect(mx - w / 2, my - 11 * u, w, 22 * u, 6 * u);
+    g.roundRect(at.x - (w / 2) * u, at.y - 11 * u, w * u, 22 * u, 6 * u);
     g.fill();
     g.fillStyle = color;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(label, mx, my + 0.5 * u);
+    g.fillText(label, at.x, at.y + 0.5 * u);
   };
-  if (marks.cal) draw(marks.cal.line, CAL_COLOR, `${formatLength(dist(marks.cal.line.a, marks.cal.line.b), per)} (referanse)`, true);
-  for (const l of marks.lines) draw(l, COLOR, formatLength(dist(l.a, l.b), per), false);
+  const list: [Line, string, string, boolean][] = [
+    ...(marks.cal
+      ? [[marks.cal.line, CAL_COLOR, `${formatLength(dist(marks.cal.line.a, marks.cal.line.b), per)} (referanse)`, true] as [Line, string, string, boolean]]
+      : []),
+    ...marks.lines.map((l) => [l, COLOR, formatLength(dist(l.a, l.b), per), false] as [Line, string, string, boolean])
+  ];
+  const centre = centreOf(list.map(([l]) => l));
+  for (const [l, color, , dashed] of list) drawLine(l, color, dashed);
+  for (const [l, color, label] of list) drawLabel(l, color, label);
   return c;
 }
 
