@@ -19,6 +19,7 @@ const DiagnosisPage = dynamic(() => import("./DiagnosisPage"), { loading: tabLoa
 const Telefonrad = dynamic(() => import("./Telefonrad"), { loading: tabLoading });
 const Kasuistikker = dynamic(() => import("./Kasuistikker"), { loading: tabLoading });
 const Frasekatalog = dynamic(() => import("./fraser/Frasekatalog"), { loading: tabLoading });
+const BildeMottak = dynamic(() => import("./bilder/BildeMottak"), { loading: tabLoading, ssr: false });
 const Takstkartotek = dynamic(() => import("./Takstkartotek"), { loading: tabLoading });
 const PdfHoverPreview = dynamic(() => import("./PdfHoverPreview"), { ssr: false });
 import {
@@ -62,7 +63,7 @@ import { skjemaHref } from "@/app/utils/pdfSkjema";
 import { useProfile } from "./useProfile";
 import { KASUISTIKKER, KASUISTIKK_SECTIONS } from "@/app/utils/kasuistikker";
 
-type TabKey = "tools" | "guides" | "diagnoses" | "news" | "widgets" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser";
+type TabKey = "tools" | "guides" | "diagnoses" | "news" | "widgets" | "resources" | "patientinfo" | "overviews" | "takster" | "helsesekretaer" | "kasuistikker" | "fraser" | "bilder";
 
 const tabs: Record<TabKey, string> = {
   tools: "Kalkulatorer",
@@ -76,7 +77,8 @@ const tabs: Record<TabKey, string> = {
   takster: "Takster",
   helsesekretaer: "Helse\u00ADsekretær",
   kasuistikker: "Kasuistikker",
-  fraser: "Fraser"
+  fraser: "Fraser",
+  bilder: "Bilder"
 };
 /** Tab names in the address (/?fane=widgets), so a reload or a shared link opens the same tab. */
 const tabSlugs: Record<TabKey, string> = {
@@ -91,10 +93,11 @@ const tabSlugs: Record<TabKey, string> = {
   takster: "takster",
   helsesekretaer: "helsesekretaer",
   kasuistikker: "kasuistikker",
-  fraser: "fraser"
+  fraser: "fraser",
+  bilder: "bilder"
 };
 
-const tabOrder: TabKey[] = ["guides", "diagnoses", "news", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser"];
+const tabOrder: TabKey[] = ["guides", "diagnoses", "news", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser", "bilder"];
 
 interface ResourceCardVariant {
   label: string;
@@ -689,6 +692,11 @@ export default function ToolHub(
   const [fraserMounted, setFraserMounted] = useState(initialTab === "fraser");
   useEffect(() => {
     if (activeTab === "fraser") setFraserMounted(true);
+  }, [activeTab]);
+  // Same for Bilder: received photos and the session survive tab switches.
+  const [bilderMounted, setBilderMounted] = useState(initialTab === "bilder");
+  useEffect(() => {
+    if (activeTab === "bilder") setBilderMounted(true);
   }, [activeTab]);
 
   // On the start page, the open tab follows ?fane= in the address. The writer runs
@@ -4122,6 +4130,12 @@ export default function ToolHub(
       {fraserMounted && (
         <div hidden={activeTab !== "fraser"}>
           <Frasekatalog />
+        </div>
+      )}
+
+      {bilderMounted && (
+        <div hidden={activeTab !== "bilder"}>
+          <BildeMottak active={activeTab === "bilder"} />
         </div>
       )}
 
