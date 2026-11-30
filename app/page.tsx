@@ -1,6 +1,7 @@
 import ToolHub from "./components/ToolHub";
 import FeedbackButton from "./components/FeedbackButton";
 import Logo from "./components/Logo";
+import PdfWarmup from "./components/PdfWarmup";
 
 export default function HomePage() {
   return (
@@ -18,6 +19,7 @@ export default function HomePage() {
         Ingen pasientdata lagres. Resultater kan kopieres direkte inn i journal.
       </p>
       <FeedbackButton />
+      <PdfWarmup />
     </main>
   );
 }
