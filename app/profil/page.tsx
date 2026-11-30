@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { MIN_PASSWORD_LENGTH, authErrorMessage } from "@/lib/auth";
 import {
   COLOR_OPTIONS,
+  JUL_OPTIONS,
   DEFAULT_PREFS,
   FONT_OPTIONS,
   MENU_OPTIONS,
@@ -512,6 +513,28 @@ export default function ProfilePage() {
                   <span style={{ background: o.swatch[1] }} />
                 </span>
                 <strong>{o.label}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="profile-group">
+          <h3>Juletema</h3>
+          <div className="profile-options" role="radiogroup" aria-label="Juletema">
+            {JUL_OPTIONS.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={prefs.jul === o.value}
+                className="profile-option"
+                onClick={() => choose({ jul: o.value })}
+              >
+                <span className={`profile-jul-demo ${o.value}`} aria-hidden="true">
+                  <i /><i /><i /><i /><i />
+                </span>
+                <strong>{o.label}</strong>
+                <small>{o.hint}</small>
               </button>
             ))}
           </div>

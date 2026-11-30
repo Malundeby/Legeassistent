@@ -2,11 +2,13 @@ import ToolHub from "./components/ToolHub";
 import FeedbackButton from "./components/FeedbackButton";
 import Logo from "./components/Logo";
 import PdfWarmup from "./components/PdfWarmup";
+import { Julelys, Snofall } from "./components/Julepynt";
 
 export default function HomePage() {
   return (
     <main>
       <header>
+        <Julelys />
         <div className="header-title-row">
           <Logo size={36} />
           <h1>Legeassistent</h1>
@@ -20,6 +22,7 @@ export default function HomePage() {
       </p>
       <FeedbackButton />
       <PdfWarmup />
+      <Snofall />
     </main>
   );
 }
