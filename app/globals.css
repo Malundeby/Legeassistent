@@ -2949,3 +2949,142 @@ ul li::marker {
 .cta-link:hover {
   filter: brightness(1.08);
 }
+
+/* ===================== Juletema (Profil → Visning, 1. des til 6. jan) ===================== */
+.jul-lys,
+.jul-sno {
+  display: none;
+}
+
+html[data-jul="pa"] .jul-lys {
+  display: flex;
+  justify-content: space-around;
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 22px;
+  z-index: 0;
+  pointer-events: none;
+  /* The wire: a soft curve between each pair of bulbs. */
+  background: radial-gradient(ellipse 50% 14px at 50% -6px, transparent 92%, rgba(var(--shade-rgb), 0.35) 93%, transparent 100%) 0 0 / calc(100% / 8) 100% repeat-x;
+}
+
+html[data-jul="pa"] .jul-lys span {
+  position: relative;
+  width: 7px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50% 50% 45% 45%;
+  background: #c8553d;
+  box-shadow: 0 0 6px 1px rgba(200, 85, 61, 0.45);
+  animation: jul-blink 3.2s ease-in-out infinite;
+}
+html[data-jul="pa"] .jul-lys span:nth-child(odd) {
+  margin-top: 2px;
+}
+html[data-jul="pa"] .jul-lys span::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 1.5px;
+  width: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: rgba(var(--shade-rgb), 0.45);
+}
+html[data-jul="pa"] .jul-lys span:nth-child(4n + 2) {
+  background: #e3b341;
+  box-shadow: 0 0 6px 1px rgba(227, 179, 65, 0.5);
+  animation-delay: -0.8s;
+}
+html[data-jul="pa"] .jul-lys span:nth-child(4n + 3) {
+  background: #4f8a5b;
+  box-shadow: 0 0 6px 1px rgba(79, 138, 91, 0.45);
+  animation-delay: -1.6s;
+}
+html[data-jul="pa"] .jul-lys span:nth-child(4n) {
+  background: #f4efe4;
+  box-shadow: 0 0 6px 1px rgba(255, 244, 214, 0.7);
+  animation-delay: -2.4s;
+}
+
+/* Keep the header's own content above the lights. */
+html[data-jul="pa"] header:has(> .jul-lys) > :not(.jul-lys) {
+  position: relative;
+  z-index: 1;
+}
+html[data-jul="pa"] header:has(> .jul-lys) {
+  padding-top: 30px;
+}
+
+html[data-jul="pa"] .jul-sno {
+  display: block;
+  position: fixed;
+  inset: 0;
+  /* Behind the cards: the snow only shows on the page background. */
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+html[data-jul="pa"] .jul-sno span {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.9;
+  box-shadow: 0 0 3px rgba(var(--shade-rgb), 0.35);
+  animation: jul-fall linear infinite;
+}
+
+@keyframes jul-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@keyframes jul-fall {
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--drift, 0), 105vh); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-jul="pa"] .jul-lys span {
+    animation: none;
+  }
+  html[data-jul="pa"] .jul-sno {
+    display: none;
+  }
+}
+
+@media print {
+  .jul-lys,
+  .jul-sno {
+    display: none !important;
+  }
+}
+
+.profile-jul-demo {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  height: 18px;
+  padding-top: 2px;
+  border-top: 1.5px solid rgba(var(--shade-rgb), 0.3);
+}
+.profile-jul-demo i {
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 45% 45%;
+  background: #c8553d;
+}
+.profile-jul-demo i:nth-child(odd) {
+  margin-top: 3px;
+}
+.profile-jul-demo i:nth-child(3n + 2) {
+  background: #e3b341;
+}
+.profile-jul-demo i:nth-child(3n) {
+  background: #4f8a5b;
+}
+.profile-jul-demo.av i {
+  background: rgba(var(--shade-rgb), 0.18);
+}

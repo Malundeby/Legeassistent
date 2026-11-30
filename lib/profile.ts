@@ -7,14 +7,28 @@
 export type MenuLayout = "horisontal" | "vertikal";
 export type FontChoice = "standard" | "lesevennlig" | "klassisk";
 export type ColorChoice = "terrakotta" | "blaa" | "gronn";
+export type JulChoice = "pa" | "av";
 
 export interface Prefs {
   menu: MenuLayout;
   font: FontChoice;
   farge: ColorChoice;
+  /** Mild Christmas look in the season (see isJulSeason). On unless turned off. */
+  jul: JulChoice;
 }
 
-export const DEFAULT_PREFS: Prefs = { menu: "horisontal", font: "standard", farge: "terrakotta" };
+export const DEFAULT_PREFS: Prefs = { menu: "horisontal", font: "standard", farge: "terrakotta", jul: "pa" };
+
+export const JUL_OPTIONS: { value: JulChoice; label: string; hint: string }[] = [
+  { value: "pa", label: "På", hint: "Lysslynge og litt snø fra 1. desember til 6. januar" },
+  { value: "av", label: "Av", hint: "Vanlig utseende hele året" }
+];
+
+/** 1 December to 6 January (trettende dag jul), in the user's own time zone. */
+export function isJulSeason(date: Date = new Date()): boolean {
+  const m = date.getMonth();
+  return m === 11 || (m === 0 && date.getDate() <= 6);
+}
 
 export const MENU_OPTIONS: { value: MenuLayout; label: string; hint: string }[] = [
   { value: "horisontal", label: "Horisontal", hint: "Fanene ligger i en rad over innholdet" },
@@ -43,7 +57,8 @@ export function cleanPrefs(raw: unknown): Prefs {
   return {
     menu: pick(r.menu, ["horisontal", "vertikal"] as const, DEFAULT_PREFS.menu),
     font: pick(r.font, ["standard", "lesevennlig", "klassisk"] as const, DEFAULT_PREFS.font),
-    farge: pick(r.farge, ["terrakotta", "blaa", "gronn"] as const, DEFAULT_PREFS.farge)
+    farge: pick(r.farge, ["terrakotta", "blaa", "gronn"] as const, DEFAULT_PREFS.farge),
+    jul: pick(r.jul, ["pa", "av"] as const, DEFAULT_PREFS.jul)
   };
 }
 
@@ -60,6 +75,7 @@ export function applyPrefs(prefs: Prefs) {
   el.dataset.menu = prefs.menu;
   el.dataset.font = prefs.font;
   el.dataset.farge = prefs.farge;
+  el.dataset.jul = prefs.jul === "pa" && isJulSeason() ? "pa" : "av";
 }
 
 export function storePrefs(prefs: Prefs) {
@@ -74,7 +90,7 @@ export function storePrefs(prefs: Prefs) {
 /** Runs in <head> before the page paints, so there is no flash of the default look. */
 export const PREFS_INIT_SCRIPT = `(function(){try{var p=JSON.parse(localStorage.getItem(${JSON.stringify(
   PREFS_KEY
-)})||"{}");var d=document.documentElement;var ok={menu:["horisontal","vertikal"],font:["standard","lesevennlig","klassisk"],farge:["terrakotta","blaa","gronn"]};for(var k in ok){if(ok[k].indexOf(p[k])>=0)d.dataset[k]=p[k];}}catch(e){}})();`;
+)})||"{}");var d=document.documentElement;var ok={menu:["horisontal","vertikal"],font:["standard","lesevennlig","klassisk"],farge:["terrakotta","blaa","gronn"]};for(var k in ok){if(ok[k].indexOf(p[k])>=0)d.dataset[k]=p[k];}var t=new Date(),m=t.getMonth();d.dataset.jul=p.jul!=="av"&&(m===11||(m===0&&t.getDate()<=6))?"pa":"av";}catch(e){}})();`;
 
 /** The name used on filled-in forms and as signature on ready-made texts. */
 export function profileName(user: { user_metadata?: Record<string, unknown> } | null | undefined): string {
