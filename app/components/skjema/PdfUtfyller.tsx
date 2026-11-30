@@ -26,6 +26,7 @@ import SignatureUpload, { SIGUP_CSS, SignatureImageView, coloredSignaturePng } f
 import SignaturePad, { InkPicker, SIGPAD_CSS } from "@/app/components/SignaturePad";
 import StampView, { STAMP, STAMP_CSS } from "@/app/components/StampView";
 import { stampPng, stampSizePt } from "@/lib/stampImage";
+import { flattenDocument, flattenPdf } from "@/lib/pdfFlatten";
 import { loadDrawnSignature, saveDrawnSignature } from "@/app/utils/signatureStore";
 import {
   findLabels,
@@ -35,6 +36,7 @@ import {
   pdfFetchUrl,
   pdfWorkerSrc,
   standaloneLabel,
+  uploadDownloadName,
   wrapLines,
   type LabelKind
 } from "@/app/utils/pdfSkjema";
@@ -135,7 +137,7 @@ const PT_TO_PX = 96 / 72;
  */
 async function printPdfPages(pdfjs: any, bytes: Uint8Array) {
   document.querySelectorAll("#pu-print, #pu-print-style").forEach((el) => el.remove());
-  const task = pdfjs.getDocument({ data: bytes.slice(), enableXfa: false });
+  const task = pdfjs.getDocument({ data: bytes.slice(), enableXfa: false, isEvalSupported: false });
   const pdf = await task.promise;
   const holder = document.createElement("div");
   holder.id = "pu-print";
@@ -208,7 +210,22 @@ function fileName(url: string, title?: string) {
   return `${base || "skjema"} utfylt.pdf`;
 }
 
-export default function PdfUtfyller({ url, title, workerSrc }: { url: string; title?: string; workerSrc?: string }) {
+/** A PDF the user opened from their own machine. Kept in memory only. */
+export type LocalPdf = { bytes: Uint8Array; name: string };
+
+export default function PdfUtfyller({
+  url = "",
+  file,
+  title,
+  workerSrc,
+  onClose
+}: {
+  url?: string;
+  file?: LocalPdf;
+  title?: string;
+  workerSrc?: string;
+  onClose?: () => void;
+}) {
   // Before anything else: start the worker and the pdf.js download.
   if (typeof window !== "undefined") {
     if (workerSrc) startWorker(workerSrc);
@@ -235,6 +252,8 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
   const [tool, setTool] = useState<Tool>("none");
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState<"" | "print" | "download">("");
+  // Flatten on download and print: fields and marks become part of the page.
+  const [lock, setLock] = useState(true);
   const [hasForm, setHasForm] = useState(false);
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [userName, setUserName] = useState("");
@@ -336,8 +355,8 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       dirtyRef.current = false;
       layersRef.current = new Map();
 
-      const source = pdfFetchUrl(url, window.location.origin);
-      if (!source) {
+      const source = file ? "" : pdfFetchUrl(url, window.location.origin);
+      if (!file && !source) {
         setStatus("error");
         setError("Denne lenken kan ikke åpnes her.");
         return;
@@ -349,19 +368,26 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
         if (cancelled) return;
         pdfjsRef.current = pdfjs;
 
-        loadingTask = pdfjs.getDocument({
-          url: new URL(source, window.location.origin).toString(),
-          enableXfa: false,
-          // Our forms are small; one streamed download (which the page already
-          // preloaded) is faster than many range requests.
-          disableRange: true
-        });
+        loadingTask = pdfjs.getDocument(
+          file
+            ? // The user's own file: read from memory, never sent anywhere. pdf.js takes
+              // over the buffer it is given, so it gets a copy (Nullstill opens it again).
+              { data: file.bytes.slice(), enableXfa: false, isEvalSupported: false }
+            : {
+                url: new URL(source!, window.location.origin).toString(),
+                enableXfa: false,
+                isEvalSupported: false,
+                // Our forms are small; one streamed download (which the page already
+                // preloaded) is faster than many range requests.
+                disableRange: true
+              }
+        );
         let doc: any;
         try {
           doc = await loadingTask.promise;
         } catch (e: any) {
           if (cancelled) return;
-          throw new Error(await loadErrorMessage(source, e));
+          throw new Error(file ? loadErrorMessageLocal(e) : await loadErrorMessage(source!, e));
         }
         if (cancelled) return;
         docRef.current = doc;
@@ -468,7 +494,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       loadingTask?.destroy?.();
     };
     // Saving a new name triggers a reload via loadKey.
-  }, [url, loadKey, attachLayer, userInfo]);
+  }, [url, file, loadKey, attachLayer, userInfo]);
 
   // Keep the viewer sized to the window.
   useEffect(() => {
@@ -784,7 +810,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
     const live = marks.filter((m) => !m.shape && m.text.trim());
     const rings = marks.filter((m) => m.shape === "ring" && m.w && m.h);
     const shapes = marks.filter((m) => (m.shape === "sign" || m.shape === "stamp") && m.w && m.h);
-    if (live.length === 0 && rings.length === 0 && shapes.length === 0) return bytes;
+    if (live.length === 0 && rings.length === 0 && shapes.length === 0) return lock ? flattenPdf(bytes) : bytes;
     const { PDFDocument, StandardFonts, rgb, LineCapStyle } = await import("pdf-lib");
     const out = await PDFDocument.load(bytes, { ignoreEncryption: true });
     const font = await out.embedFont(StandardFonts.Helvetica);
@@ -862,6 +888,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       const [sx, sy] = vp.convertToPdfPoint(m.x * vp.width, (m.y + m.h!) * vp.height);
       target.drawImage(png, { x: sx, y: sy, width: wPt, height: hPt });
     }
+    if (lock) await flattenDocument(out);
     return out.save();
   };
 
@@ -901,7 +928,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       const blobUrl = toBlobUrl(await buildPdf());
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = fileName(url, title);
+      a.download = file ? uploadDownloadName(file.name) : fileName(url, title);
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -950,8 +977,12 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       <style dangerouslySetInnerHTML={{ __html: CSS + SIGPAD_CSS + STAMP_CSS + SIGUP_CSS }} />
       <div className="pu-bar">
         <div className="pu-title">
-          <strong>{title || "Skjema"}</strong>
-          <span>Fylles ut her i nettleseren. Ingenting lagres. Skriv ut eller last ned før du lukker.</span>
+          <strong>{file ? file.name : title || "Skjema"}</strong>
+          <span>
+            {file
+              ? "Åpnet fra din maskin. Filen blir i nettleseren, sendes ikke noe sted og lagres ikke."
+              : "Fylles ut her i nettleseren. Ingenting lagres. Skriv ut eller last ned før du lukker."}
+          </span>
         </div>
         <div className="pu-tools" role="toolbar" aria-label="Verktøy">
           <button type="button" className={`pu-btn${tool === "text" ? " on" : ""}`} onClick={() => setTool(tool === "text" ? "none" : "text")} aria-pressed={tool === "text"} title="Klikk på skjemaet for å skrive">
@@ -1037,6 +1068,25 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
             ↶ Angre
           </button>
           <button type="button" className="pu-btn" onClick={handleReset} disabled={status !== "ready"}>Nullstill</button>
+          {onClose && (
+            <button
+              type="button"
+              className="pu-btn"
+              onClick={() => {
+                if (dirtyRef.current && !window.confirm("Lukke dokumentet? Det du har lagt inn, forsvinner.")) return;
+                dirtyRef.current = false;
+                onClose();
+              }}
+            >
+              Lukk
+            </button>
+          )}
+          <label
+            className="pu-lock"
+            title="Felt, signatur og stempel blir en del av siden i PDF-en du laster ned eller skriver ut, så mottaker ikke kan endre eller flytte dem. Skript i PDF-en fjernes."
+          >
+            <input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} /> Lås (flat ut)
+          </label>
           <button type="button" className="pu-btn" onClick={handleDownload} disabled={status !== "ready" || busy !== ""}>
             {busy === "download" ? "Lager …" : "Last ned"}
           </button>
@@ -1146,7 +1196,7 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
 
       {error && <p className="pu-error" role="alert">{error}</p>}
       {status === "loading" && <p className="pu-info">Åpner PDF …</p>}
-      {status === "error" && (
+      {status === "error" && url && (
         <p className="pu-info">
           <a href={url} target="_blank" rel="noreferrer">Åpne PDF-en direkte</a> i stedet.
         </p>
@@ -1238,6 +1288,13 @@ export default function PdfUtfyller({ url, title, workerSrc }: { url: string; ti
       })}
     </div>
   );
+}
+
+/** A readable message when a file from the user's machine cannot be opened. */
+function loadErrorMessageLocal(e: any): string {
+  if (e?.name === "InvalidPDFException") return "Filen er ikke en gyldig PDF.";
+  if (e?.name === "PasswordException") return "PDF-en er passordbeskyttet. Fjern passordet og prøv igjen.";
+  return e instanceof Error && e.message ? `Kunne ikke åpne PDF-en: ${e.message}` : "Kunne ikke åpne PDF-en.";
 }
 
 /** A readable message when pdf.js cannot load the file. Our /api/pdf proxy explains why in JSON. */
@@ -1485,6 +1542,7 @@ const CSS = `
 .pu-name input{height:28px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font:inherit;width:190px}
 .pu-ok{color:#2f7d32}
 .pu-muted a,.pu-info a{color:var(--primary-dark)}
+.pu-lock{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;padding:0 4px}
 .pu-error{margin:8px 14px 0;color:#b42318}
 .pu-info{margin:8px 14px 0}
 .pu-stage{position:relative;flex:1;min-height:0}

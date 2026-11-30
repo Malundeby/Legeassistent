@@ -3550,14 +3550,19 @@ export default function ToolHub(
               <h2 style={{ marginBottom: 6, fontSize: 24, fontWeight: 700, color: 'var(--heading)' }}>Verktøy</h2>
               <p style={{ marginBottom: 22, color: 'var(--muted)' }}>Utredningsverktøy og skjemaressurser.</p>
             </div>
-            <button
-              type="button"
-              className="tool-view-button"
-              onClick={() => setResourceViewMode(resourceViewMode === "grid" ? "list" : "grid")}
-              title={resourceViewMode === "grid" ? "Bytt til rulletabell" : "Bytt til rutevisning"}
-            >
-              {resourceViewMode === "grid" ? "☰ Rulletabell" : "▦ Rutevisning"}
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <a href="/skjema" className="tool-view-button" style={{ textDecoration: 'none' }} title="Åpne en PDF fra maskinen din og legg på signatur og stempel. Filen sendes ikke noe sted.">
+                ✍ Signer egen PDF
+              </a>
+              <button
+                type="button"
+                className="tool-view-button"
+                onClick={() => setResourceViewMode(resourceViewMode === "grid" ? "list" : "grid")}
+                title={resourceViewMode === "grid" ? "Bytt til rulletabell" : "Bytt til rutevisning"}
+              >
+                {resourceViewMode === "grid" ? "☰ Rulletabell" : "▦ Rutevisning"}
+              </button>
+            </div>
           </div>
 
           {resourceCategories.map((category) => {
