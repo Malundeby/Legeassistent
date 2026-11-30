@@ -724,6 +724,7 @@
   opacity: 0.55;
 }
 .lb-todo li .lb-todo-del,
+.lb-todo li .lb-todo-edit,
 .lb-todo li .lb-due-clear {
   border: 0;
   background: none;
@@ -733,12 +734,30 @@
   padding: 0 3px;
 }
 .lb-todo li:hover .lb-todo-del,
+.lb-todo li:hover .lb-todo-edit,
 .lb-todo li:hover .lb-due-clear,
-.lb-todo li:focus-within .lb-todo-del {
+.lb-todo li:focus-within .lb-todo-del,
+.lb-todo li .lb-todo-edit:focus-visible {
   opacity: 0.6;
 }
 .lb-due-clear {
   font-size: 11px;
+}
+.lb-todo li .lb-todo-edit {
+  font-size: 13px;
+}
+.lb-todo-edit-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
 }
 
 /* Deadlines */
@@ -803,6 +822,7 @@
 }
 @media (hover: none) {
   .lb-due-add,
+  .lb-todo li .lb-todo-edit,
   .lb-todo li .lb-todo-del {
     opacity: 0.45;
   }

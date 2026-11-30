@@ -1084,6 +1084,17 @@ function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) =
   const items = tab.items ?? [];
   const [text, setText] = useState("");
   const [newDue, setNewDue] = useState<string | undefined>();
+  const [editId, setEditId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const startEdit = (it: TodoItem) => {
+    setEditId(it.id);
+    setDraft(it.text);
+  };
+  const saveEdit = () => {
+    const v = draft.trim();
+    if (editId && v) setItem(editId, { text: v.slice(0, 500) });
+    setEditId(null);
+  };
   const done = items.filter((i) => i.done).length;
   const sorted = useMemo(() => sortByDue(items), [items]);
   const open = items.filter((i) => !i.done && i.due);
@@ -1117,10 +1128,38 @@ function TodoBody({ tab, setTab }: { tab: BoardTab; setTab: (fn: (t: BoardTab) =
           const info = it.due ? dueInfo(it.due) : null;
           return (
             <li key={it.id} className={it.done ? "done" : ""}>
-              <label>
-                <input type="checkbox" checked={it.done} onChange={() => setItem(it.id, { done: !it.done })} />
-                <span>{it.text}</span>
-              </label>
+              {editId === it.id ? (
+                <input
+                  className="lb-todo-edit-input"
+                  autoFocus
+                  value={draft}
+                  maxLength={500}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={saveEdit}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveEdit();
+                    if (e.key === "Escape") setEditId(null);
+                  }}
+                  aria-label="Rediger oppgave"
+                />
+              ) : (
+                <label>
+                  <input type="checkbox" checked={it.done} onChange={() => setItem(it.id, { done: !it.done })} />
+                  <span
+                    onDoubleClick={(e) => {
+                      e.preventDefault();
+                      startEdit(it);
+                    }}
+                  >
+                    {it.text}
+                  </span>
+                </label>
+              )}
+              {editId !== it.id && (
+                <button type="button" className="lb-todo-edit" onClick={() => startEdit(it)} aria-label="Rediger oppgave" title="Rediger (eller dobbeltklikk teksten)">
+                  ✎
+                </button>
+              )}
               <DueButton
                 value={it.due}
                 onChange={(v) => setItem(it.id, { due: v })}

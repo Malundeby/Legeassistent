@@ -30,29 +30,20 @@ function loadIndex(): Promise<IcpcIndex> {
   return cached;
 }
 
-function CopyButton({ code, onCopied }: { code: string; onCopied?: (code: string) => void }) {
+/** Copies a code and shows "Kopiert ✓" for a moment. */
+function useCopy(onCopied?: (code: string) => void) {
   const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className={`dg-copy${done ? " done" : ""}`}
-      onClick={async (e) => {
-        e.stopPropagation();
-        try {
-          await navigator.clipboard.writeText(code);
-          setDone(true);
-          onCopied?.(code);
-          setTimeout(() => setDone(false), 1500);
-        } catch {
-          /* clipboard not allowed */
-        }
-      }}
-      aria-label={`Kopier ${code}`}
-      title="Kopier koden"
-    >
-      {done ? "Kopiert ✓" : "Kopier"}
-    </button>
-  );
+  const copy = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setDone(true);
+      onCopied?.(code);
+      setTimeout(() => setDone(false), 1500);
+    } catch {
+      /* clipboard not allowed */
+    }
+  };
+  return [done, copy] as const;
 }
 
 function StarButton({ code, starred, onToggle }: { code: string; starred: boolean; onToggle: (code: string) => void }) {
@@ -270,7 +261,8 @@ function CodeRow({
   onCopied,
   onPick,
   extra,
-  tagsOf
+  tagsOf,
+  compact = false
 }: {
   c: IcpcCode;
   via?: string;
@@ -287,48 +279,99 @@ function CodeRow({
   extra?: ReactNode;
   /** The user's keywords for a code, shown after the name. */
   tagsOf: (code: string) => string[];
+  /** One short line without chapter or details, for favourite groups side by side. */
+  compact?: boolean;
 }) {
   const tags = tagsOf(c.c);
   const key = `${list}:${c.c}`;
-  const isOpen = open === key;
-  const toggle = () => setOpen(isOpen ? null : key);
+  const isOpen = !compact && open === key;
+  const [done, copy] = useCopy(onCopied);
   return (
-    <li className={isOpen ? "open" : undefined}>
+    <li className={[isOpen && "open", done && "copied"].filter(Boolean).join(" ") || undefined}>
       <div
-        className="dg-row"
+        className={`dg-row${compact ? " dg-row-compact" : ""}`}
         role="button"
         tabIndex={0}
-        aria-expanded={isOpen}
-        onClick={toggle}
+        onClick={() => copy(c.c)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            toggle();
+            copy(c.c);
           }
         }}
+        title={`Trykk for å kopiere ${c.c}`}
+        aria-label={`${c.c} ${c.t}. Trykk for å kopiere koden.`}
       >
         <span className={`dg-code dg-${c.k}`}>{c.c}</span>
         <span className="dg-title">
           <strong>
-            {c.t} <span className={`dg-tag dg-tag-${icpcKind(c.c)}`}>[{KIND_TAG[icpcKind(c.c)]}]</span>
+            {c.t}
+            {!compact && (
+              <>
+                {" "}
+                <span className={`dg-tag dg-tag-${icpcKind(c.c)}`}>[{KIND_TAG[icpcKind(c.c)]}]</span>
+              </>
+            )}
             {tags.map((t) => (
               <span key={t} className="dg-kw">
                 {t}
               </span>
             ))}
           </strong>
-          <small>
-            {chapter(c)}
-            {via && <> · treff: «{via}»</>}
-            {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
-          </small>
+          {!compact && (
+            <small>
+              {chapter(c)}
+              {via && <> · treff: «{via}»</>}
+              {copies !== undefined && <> · kopiert {copies} {copies === 1 ? "gang" : "ganger"}</>}
+            </small>
+          )}
         </span>
+        {done && <span className="dg-copied">Kopiert ✓</span>}
         {extra}
         {onStar && <StarButton code={c.c} starred={starred(c.c)} onToggle={onStar} />}
-        <CopyButton code={c.c} onCopied={onCopied} />
+        {!compact && (
+          <button
+            type="button"
+            className={`dg-info${isOpen ? " on" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(isOpen ? null : key);
+            }}
+            aria-expanded={isOpen}
+            aria-label={isOpen ? `Skjul detaljer for ${c.c}` : `Vis detaljer for ${c.c}`}
+            title={isOpen ? "Skjul detaljer" : "Vis kriterier, inklusjon og ICD-10"}
+          >
+            ⓘ
+          </button>
+        )}
       </div>
       {isOpen && <Details c={c} onPick={onPick} />}
+    </li>
+  );
+}
+
+/** One row in Mest brukt; a click copies the code. */
+function TopRow({ c, n, rank, onCopied }: { c: IcpcCode; n: number; rank: number; onCopied: (code: string) => void }) {
+  const [done, copy] = useCopy(onCopied);
+  return (
+    <li
+      role="button"
+      tabIndex={0}
+      className={done ? "copied" : undefined}
+      onClick={() => copy(c.c)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          copy(c.c);
+        }
+      }}
+      title={`${c.c} ${c.t}: kopiert ${n} ${n === 1 ? "gang" : "ganger"}. Trykk for å kopiere.`}
+    >
+      <span className="dg-rank">{rank}</span>
+      <span className="dg-top-code">{c.c}</span>
+      <span className="dg-top-name">{c.t}</span>
+      <span className="dg-count">{done ? "Kopiert ✓" : `${n}×`}</span>
     </li>
   );
 }
@@ -514,7 +557,7 @@ export default function DiagnosisPage() {
       <div className="dg-head">
         <h2>Diagnoser</h2>
         <p>
-          Finn riktig ICPC-2-kode. Søk med egne ord, synonymer, kode eller skrivefeil. Sykdomsdiagnoser vises før symptomer.
+          Finn riktig ICPC-2-kode. Søk med egne ord, synonymer, kode eller skrivefeil. Trykk på en diagnose for å kopiere koden, eller ⓘ for detaljer.
         </p>
       </div>
 
@@ -555,7 +598,8 @@ export default function DiagnosisPage() {
                 {favCount === 0 ? (
                   <p className="dg-muted">Trykk ☆ ved en diagnose for å legge den til her.</p>
                 ) : (
-                  favGroups.map((g) => (
+                  <div className={arranging ? "dg-favgroups" : `dg-favgroups dg-favgrid${favGroups.length === 1 ? " dg-single" : ""}`}>
+                  {favGroups.map((g) => (
                     <div key={g.name ?? ""} className="dg-subgroup">
                       {(g.name !== null || groups.length > 0) && (
                         <h4>
@@ -586,6 +630,7 @@ export default function DiagnosisPage() {
                               key={c.c}
                               c={c}
                               {...rowProps("f")}
+                              compact={!arranging}
                               extra={
                                 arranging ? (
                                   <span className="dg-arrange">
@@ -599,7 +644,8 @@ export default function DiagnosisPage() {
                         </ul>
                       )}
                     </div>
-                  ))
+                  ))}
+                  </div>
                 )}
                 {arranging && favCount > 0 && (
                   <p className="dg-muted">Skriv stikkord skilt med komma, og velg gruppe for hver kode. En gruppe forsvinner når den ikke har flere koder. Du kan søke på stikkordene dine.</p>
@@ -619,12 +665,7 @@ export default function DiagnosisPage() {
                 ) : (
                   <ol className="dg-top">
                     {topCodes.map(([c, n], i) => (
-                      <li key={c.c} title={`${c.c} ${c.t}: kopiert ${n} ${n === 1 ? "gang" : "ganger"}`}>
-                        <span className="dg-rank">{i + 1}</span>
-                        <span className="dg-top-code">{c.c}</span>
-                        <span className="dg-top-name">{c.t}</span>
-                        <span className="dg-count">{n}×</span>
-                      </li>
+                      <TopRow key={c.c} c={c} n={n} rank={i + 1} onCopied={copied} />
                     ))}
                   </ol>
                 )}
