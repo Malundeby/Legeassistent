@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findLabels, formatNorwegianDate, isDateFieldName, isPdfUrl, isSignerFieldName, pdfFetchUrl, skjemaHref, wrapLines } from "./pdfSkjema";
+import { MAX_UPLOAD_BYTES, checkPdfUpload, findLabels, formatNorwegianDate, isDateFieldName, isPdfUrl, isSignerFieldName, pdfFetchUrl, skjemaHref, uploadDownloadName, wrapLines } from "./pdfSkjema";
 
 describe("pdfSkjema", () => {
   it("recognises pdf links", () => {
@@ -76,5 +76,26 @@ describe("wrapLines", () => {
     expect(wrapLines("en to tre fire", 7, m)).toEqual(["en to", "tre", "fire"]);
     expect(wrapLines("abcdefghij", 4, m)).toEqual(["abcd", "efgh", "ij"]);
     expect(wrapLines("a\n\nb", 10, m)).toEqual(["a", "", "b"]);
+  });
+});
+
+describe("checkPdfUpload", () => {
+  const pdf = new TextEncoder().encode("%PDF-1.7\n...");
+  it("accepts a PDF", () => {
+    expect(checkPdfUpload("a.pdf", "application/pdf", 100, pdf)).toBeNull();
+    expect(checkPdfUpload("A.PDF", "", 100, pdf)).toBeNull();
+  });
+  it("refuses Word and other files", () => {
+    expect(checkPdfUpload("brev.docx", "", 100, pdf)).toMatch(/Word/);
+    expect(checkPdfUpload("bilde.png", "image/png", 100, pdf)).toMatch(/Bare PDF/);
+  });
+  it("refuses renamed files, empty and too large files", () => {
+    expect(checkPdfUpload("x.pdf", "application/pdf", 100, new TextEncoder().encode("PK\u0003\u0004"))).toMatch(/gyldig/);
+    expect(checkPdfUpload("x.pdf", "application/pdf", 0, pdf)).toMatch(/tom/);
+    expect(checkPdfUpload("x.pdf", "application/pdf", MAX_UPLOAD_BYTES + 1, pdf)).toMatch(/stor/);
+  });
+  it("names the download", () => {
+    expect(uploadDownloadName("Erklæring.pdf")).toBe("Erklæring signert.pdf");
+    expect(uploadDownloadName("a/b.pdf")).toBe("a b signert.pdf");
   });
 });

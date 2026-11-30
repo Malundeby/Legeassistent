@@ -162,3 +162,31 @@ export function wrapLines(text: string, maxWidth: number | undefined, measure: (
   }
   return out;
 }
+
+/** Largest PDF that can be opened from the user's own machine. */
+export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
+
+/**
+ * Checks a file the user picked before it is opened: only PDF, by name or type
+ * and by its first bytes (a Word file renamed to .pdf is refused). Returns a
+ * message for the user, or null when the file can be opened.
+ */
+export function checkPdfUpload(name: string, type: string, size: number, head: Uint8Array): string | null {
+  const looksPdf = /\.pdf$/i.test(name.trim()) || type === "application/pdf";
+  if (!looksPdf) {
+    return /\.(docx?|odt|rtf|pages)$/i.test(name)
+      ? "Bare PDF kan åpnes. Lagre Word-filen som PDF først (Fil, Lagre som, PDF)."
+      : "Bare PDF-filer kan åpnes her.";
+  }
+  if (size === 0) return "Filen er tom.";
+  if (size > MAX_UPLOAD_BYTES) return `Filen er for stor. Grensen er ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`;
+  const start = new TextDecoder("latin1").decode(head.subarray(0, 1024));
+  if (!start.includes("%PDF-")) return "Filen er ikke en gyldig PDF.";
+  return null;
+}
+
+/** Download name for a filled-in copy of a file the user opened themselves. */
+export function uploadDownloadName(name: string): string {
+  const base = name.replace(/\.pdf$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim();
+  return `${base || "dokument"} signert.pdf`;
+}

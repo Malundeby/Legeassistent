@@ -3,17 +3,21 @@ import Link from "next/link";
 import { preload } from "react-dom";
 import { version as pdfjsVersion } from "pdfjs-dist/package.json";
 import PdfUtfyller from "@/app/components/skjema/PdfUtfyller";
+import EgenPdf from "@/app/components/skjema/EgenPdf";
 import { pdfFetchUrl, pdfWorkerSrc } from "@/app/utils/pdfSkjema";
 
 export const metadata: Metadata = {
   title: "Fyll ut skjema · Legeassistent",
-  robots: { index: false }
+  robots: { index: false },
 };
 
 export default async function SkjemaPage({
-  searchParams
+  searchParams,
 }: {
-  searchParams: Promise<{ url?: string | string[]; tittel?: string | string[] }>;
+  searchParams: Promise<{
+    url?: string | string[];
+    tittel?: string | string[];
+  }>;
 }) {
   const params = await searchParams;
   const url = Array.isArray(params.url) ? params.url[0] : params.url;
@@ -21,23 +25,18 @@ export default async function SkjemaPage({
 
   if (!url) {
     return (
-      <main>
+      <EgenPdf workerSrc={pdfWorkerSrc(pdfjsVersion)}>
         <header>
-          <h1>Fyll ut skjema</h1>
-          <p>Ingen PDF er valgt.</p>
+          <h1>Fyll ut og signer PDF</h1>
+          <p>
+            Åpne din egen PDF her, eller trykk på et skjema i fanene{" "}
+            <Link href="/?fane=verktoy" style={{ color: "var(--primary-dark)" }}>
+              Verktøy
+            </Link>, Pasientinformasjon eller
+            Oversikter.
+          </p>
         </header>
-        <div className="section" style={{ marginTop: 20 }}>
-          <p style={{ marginTop: 0 }}>
-            Trykk på et PDF skjema i fanene Verktøy, Pasientinformasjon eller Oversikter. Da åpnes det her,
-            klart til utfylling, signering og utskrift.
-          </p>
-          <p style={{ marginBottom: 0 }}>
-            <Link href="/?fane=verktoy" className="cta-link">
-              Gå til Verktøy
-            </Link>
-          </p>
-        </div>
-      </main>
+      </EgenPdf>
     );
   }
 
@@ -45,5 +44,12 @@ export default async function SkjemaPage({
   const source = pdfFetchUrl(url, "");
   if (source) preload(source, { as: "fetch", crossOrigin: "anonymous" });
 
-  return <PdfUtfyller key={url} url={url} title={title} workerSrc={pdfWorkerSrc(pdfjsVersion)} />;
+  return (
+    <PdfUtfyller
+      key={url}
+      url={url}
+      title={title}
+      workerSrc={pdfWorkerSrc(pdfjsVersion)}
+    />
+  );
 }
