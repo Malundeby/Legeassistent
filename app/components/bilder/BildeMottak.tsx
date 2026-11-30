@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/client";
 import { openImageChannel } from "@/lib/imageChannel";
+import BildeVisning, { type Marks, renderWithMarks } from "@/app/components/bilder/BildeVisning";
 import { Receiver } from "@/lib/imagePeer";
 import {
   IDLE_MINUTES,
@@ -22,7 +23,8 @@ import {
  * ready to copy into the journal. Images live only in this page's memory.
  */
 
-type Img = { id: string; url: string; blob: Blob; at: Date; via: "direkte" | "kryptert mellomlager" };
+type Img = { id: string; url: string; blob: Blob; at: Date; via: "direkte" | "kryptert mellomlager"; marks: Marks };
+const NO_MARKS: Marks = { lines: [], cal: null };
 type Phase = "start" | "loading" | "waiting" | "paired" | "expired" | "closed" | "loggedout" | "error";
 
 const POLL_MS = 4000;
@@ -36,6 +38,7 @@ export default function BildeMottak({ active = true }: { active?: boolean }) {
   const [direct, setDirect] = useState(false);
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [viewing, setViewing] = useState<string | null>(null);
 
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
   const sessionRef = useRef<{ id: string; key: CryptoKey; createdAt: number } | null>(null);
@@ -55,7 +58,7 @@ export default function BildeMottak({ active = true }: { active?: boolean }) {
     const blob = new Blob([plain as BlobPart], { type: "image/jpeg" });
     const url = URL.createObjectURL(blob);
     lastUseRef.current = Date.now();
-    setImages((list) => (list.some((i) => i.id === id) ? list : [{ id, url, blob, at: new Date(), via }, ...list]));
+    setImages((list) => (list.some((i) => i.id === id) ? list : [{ id, url, blob, at: new Date(), via, marks: NO_MARKS }, ...list]));
   }, []);
 
   /** Encrypted images waiting in the database: fetch, decrypt, delete at once. */
@@ -217,27 +220,39 @@ export default function BildeMottak({ active = true }: { active?: boolean }) {
     };
   }, []);
 
-  const copy = async (img: Img) => {
+  const copy = async (img: Img): Promise<boolean> => {
     lastUseRef.current = Date.now();
     try {
-      // Browsers only accept PNG on the clipboard.
-      const png = await toPng(img.blob);
+      // Browsers only accept PNG on the clipboard. Measurements are drawn in.
+      const png = await canvasBlob(await renderWithMarks(img.blob, img.marks), "image/png");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
       setNotice("Kopiert. Lim inn i journalen med Ctrl+V.");
+      return true;
     } catch {
       setNotice("Kunne ikke kopiere. Bruk Last ned i stedet.");
+      return false;
     }
   };
 
-  const download = (img: Img, n: number) => {
+  const download = async (img: Img, n: number) => {
     lastUseRef.current = Date.now();
+    const hasMarks = img.marks.lines.length > 0 || img.marks.cal;
+    const url = hasMarks
+      ? URL.createObjectURL(await canvasBlob(await renderWithMarks(img.blob, img.marks), "image/jpeg", 0.92))
+      : img.url;
     const a = document.createElement("a");
-    a.href = img.url;
+    a.href = url;
     const hhmm = img.at.toTimeString().slice(0, 5).replace(":", "");
     a.download = `bilde-${hhmm}-${n}.jpg`;
     document.body.appendChild(a);
     a.click();
     a.remove();
+    if (url !== img.url) setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+
+  const setMarks = (id: string, marks: Marks) => {
+    lastUseRef.current = Date.now();
+    setImages((l) => l.map((i) => (i.id === id ? { ...i, marks } : i)));
   };
 
   const discard = (img: Img) => {
@@ -251,6 +266,7 @@ export default function BildeMottak({ active = true }: { active?: boolean }) {
     setNotice("Alle aktive overføringer er avsluttet.");
   };
 
+  const viewed = images.find((i) => i.id === viewing) ?? null;
   const s = sessionRef.current;
   const left = s ? Math.max(0, (phase === "waiting" ? QR_MINUTES : SESSION_MINUTES) * 60_000 - (now - s.createdAt)) : 0;
   const mmss = `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
@@ -342,12 +358,18 @@ export default function BildeMottak({ active = true }: { active?: boolean }) {
               <ul className="bm-list">
                 {images.map((img, i) => (
                   <li key={img.id}>
-                    <img src={img.url} alt={`Bilde ${images.length - i}`} />
+                    <button type="button" className="bm-thumb" onClick={() => setViewing(img.id)} title="Åpne med zoom og linjal">
+                      <img src={img.url} alt={`Bilde ${images.length - i}`} />
+                      {(img.marks.lines.length > 0 || img.marks.cal) && <span className="bm-badge">📏 {img.marks.lines.length}</span>}
+                    </button>
                     <div className="bm-actions">
                       <button type="button" className="bm-btn bm-primary" onClick={() => void copy(img)}>
                         Kopier
                       </button>
-                      <button type="button" className="bm-btn" onClick={() => download(img, images.length - i)}>
+                      <button type="button" className="bm-btn" onClick={() => setViewing(img.id)}>
+                        Zoom og mål
+                      </button>
+                      <button type="button" className="bm-btn" onClick={() => void download(img, images.length - i)}>
                         Last ned
                       </button>
                       <button type="button" className="bm-btn" onClick={() => discard(img)}>
@@ -374,21 +396,26 @@ export default function BildeMottak({ active = true }: { active?: boolean }) {
           Avslutt alle økter
         </button>
       </p>
+      {viewed && (
+        <BildeVisning
+          key={viewed.id}
+          src={viewed.url}
+          marks={viewed.marks}
+          onMarks={(m) => setMarks(viewed.id, m)}
+          onCopy={() => copy(viewed)}
+          onDownload={() => void download(viewed, images.length - images.indexOf(viewed))}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </div>
   );
 }
 
-async function toPng(blob: Blob): Promise<Blob> {
-  const bmp = await createImageBitmap(blob);
-  const c = document.createElement("canvas");
-  c.width = bmp.width;
-  c.height = bmp.height;
-  c.getContext("2d")!.drawImage(bmp, 0, 0);
-  bmp.close();
-  const png = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+async function canvasBlob(c: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, type, quality));
   c.width = c.height = 0;
-  if (!png) throw new Error("PNG");
-  return png;
+  if (!blob) throw new Error("Bilde");
+  return blob;
 }
 
 const CSS = `
@@ -409,7 +436,9 @@ const CSS = `
 .bm-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .bm-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .bm-list li{display:flex;flex-direction:column;gap:6px}
-.bm-list img{width:100%;height:180px;object-fit:contain;background:#f4efe7;border-radius:10px}
+.bm-thumb{position:relative;display:block;padding:0;border:0;background:none;cursor:zoom-in}
+.bm-list img{width:100%;height:180px;object-fit:contain;background:#f4efe7;border-radius:10px;display:block}
+.bm-badge{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.7);color:#facc15;border-radius:999px;padding:2px 8px;font-size:12px}
 .bm-actions{display:flex;gap:6px;flex-wrap:wrap}
 .bm-notice{background:#ecfdf5;border-radius:8px;padding:6px 10px;margin-top:0}
 `;
