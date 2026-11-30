@@ -447,10 +447,22 @@ export default function DiagnosisPage() {
   }, []);
   const foldKey = (name: string | null) => name ?? NO_GROUP;
   const isFolded = (name: string | null) => folded.includes(foldKey(name));
-  const toggleFold = (name: string | null) => {
-    const k = foldKey(name);
+  /**
+   * Folds or unfolds a group together with the other groups on the same row,
+   * so a row of short boxes opens and closes as one. On a phone each row has one group.
+   */
+  const toggleFold = (name: string | null, el: HTMLElement) => {
+    const box = el.closest<HTMLElement>(".dg-subgroup");
+    const row = box?.parentElement
+      ? Array.from(box.parentElement.querySelectorAll<HTMLElement>(":scope > .dg-subgroup")).filter(
+          (b) => Math.abs(b.offsetTop - box.offsetTop) < 2
+        )
+      : [];
+    const keys = row.length > 0 ? row.map((b) => b.dataset.fold ?? NO_GROUP) : [foldKey(name)];
+    const fold = !isFolded(name);
     setFolded((f) => {
-      const next = f.includes(k) ? f.filter((x) => x !== k) : [...f, k];
+      const rest = f.filter((x) => !keys.includes(x));
+      const next = fold ? [...rest, ...keys] : rest;
       try {
         localStorage.setItem(FOLD_KEY, JSON.stringify(next));
       } catch {
@@ -600,16 +612,16 @@ export default function DiagnosisPage() {
                 ) : (
                   <div className={arranging ? "dg-favgroups" : `dg-favgroups dg-favgrid${favGroups.length === 1 ? " dg-single" : ""}`}>
                   {favGroups.map((g) => (
-                    <div key={g.name ?? ""} className="dg-subgroup">
+                    <div key={g.name ?? ""} className="dg-subgroup" data-fold={foldKey(g.name)}>
                       {(g.name !== null || groups.length > 0) && (
                         <h4>
                           <button
                             type="button"
                             className="dg-fold"
-                            onClick={() => toggleFold(g.name)}
+                            onClick={(e) => toggleFold(g.name, e.currentTarget)}
                             aria-expanded={arranging || !isFolded(g.name)}
                             disabled={arranging}
-                            title={isFolded(g.name) ? "Vis gruppen" : "Skjul gruppen"}
+                            title={isFolded(g.name) ? "Vis gruppene på denne raden" : "Skjul gruppene på denne raden"}
                           >
                             <span className="dg-chev" aria-hidden="true">
                               {arranging || !isFolded(g.name) ? "▾" : "▸"}
