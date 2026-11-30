@@ -30,9 +30,12 @@ export async function updateSession(request: NextRequest) {
 
   // Refreshes the session cookie if needed — required for Server Components
   // to see a valid session, since they can't set cookies themselves.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims checks the token's signature locally with the project's public
+  // key (cached), instead of asking Supabase on every request like getUser.
+  // It only decides two redirects here; admin rights are always checked with
+  // getUser on the server (requireAdmin).
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const { pathname } = request.nextUrl;
   const redirectTarget = authRedirect(pathname, Boolean(user));

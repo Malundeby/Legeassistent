@@ -12,12 +12,13 @@ const dev = process.env.NODE_ENV !== "production";
 // Rules for every page. Scripts may only come from our own domain (Next.js
 // needs 'unsafe-inline' for its own inline scripts), the browser may only
 // talk to us and Supabase, and nothing can be framed or posted elsewhere.
-// Images may come from any https site (link icons, content icons).
+// Fonts are self-hosted. Images may come from any https site (link icons,
+// content icons).
 const siteCsp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: blob: https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data: blob:",
   "img-src 'self' data: blob: https:",
   `connect-src 'self' ${supabaseOrigin} ${supabaseOrigin.replace(/^http/, "ws")}${dev ? " ws:" : ""}`.trim(),
   "worker-src 'self' blob:",
