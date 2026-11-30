@@ -280,6 +280,10 @@ export default function BildeMottak({ active = true }: { active?: boolean }) {
           <p className="bm-muted">
             Skann koden med telefonen og ta bilder. De dukker opp her, klare til å kopieres inn i journalen.
           </p>
+          <p className="bm-tip">
+            📏 Tips: Legg en linjal eller et målebånd ved siden av lesjonen når du tar bildet. Da kan du måle størrelsen
+            i bildet etterpå med Zoom og mål.
+          </p>
         </div>
       </div>
 
@@ -440,5 +444,6 @@ const CSS = `
 .bm-list img{width:100%;height:180px;object-fit:contain;background:#f4efe7;border-radius:10px;display:block}
 .bm-badge{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.7);color:#facc15;border-radius:999px;padding:2px 8px;font-size:12px}
 .bm-actions{display:flex;gap:6px;flex-wrap:wrap}
+.bm-tip{background:#fef9c3;color:#713f12;border-radius:10px;padding:8px 12px;margin:8px 0 0;font-size:14px}
 .bm-notice{background:#ecfdf5;border-radius:8px;padding:6px 10px;margin-top:0}
 `;

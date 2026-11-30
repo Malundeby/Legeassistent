@@ -141,6 +141,10 @@ export default function BildeSender() {
       {state === "ready" && (
         <>
           <p className="bs-muted">{direct ? "✓ Direkte forbindelse til PC-en." : "Koblet til PC-en."}</p>
+          <p className="bs-tip">
+            📏 Tips: Legg en linjal eller et målebånd ved siden av lesjonen, og ta bildet rett ovenfra. Da kan lesjonen
+            måles på PC-en.
+          </p>
           <div className="bs-buttons">
             <button type="button" className="bs-btn bs-primary" disabled={busy} onClick={() => cameraRef.current?.click()}>
               📷 Ta bilde
@@ -193,6 +197,7 @@ const CSS = `
 .bs h1{font-size:24px;margin:8px 0 12px}
 .bs-muted{color:var(--muted)}
 .bs-small{font-size:13px}
+.bs-tip{background:#fef9c3;color:#713f12;border-radius:10px;padding:10px 12px;font-size:15px}
 .bs-err{color:#b91c1c}
 .bs-buttons{display:flex;flex-direction:column;gap:12px;margin:18px 0}
 .bs-btn{border:1px solid var(--border,#d6c9b6);background:var(--card,#fff);border-radius:14px;padding:16px;font:inherit;font-size:18px;cursor:pointer;color:inherit}
