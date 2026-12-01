@@ -125,6 +125,9 @@ describe("link view", () => {
     expect(engineForLink("https://nhi.no/")).toBeNull();
     expect(engineForLink("https://www.legehandboka.no/")?.id).toBe("nel");
     expect(engineForLink("https://metodebok.no/index.php?action=home")?.id).toBe("metodebok");
+    expect(engineForLink("https://www.helsebiblioteket.no/innhold/retningslinjer/pediatri/generell-veileder-i-pediatri")?.id).toBe("pediatri");
+    expect(engineForLink("https://www.helsebiblioteket.no/")).toBeNull();
+    expect(searchUrl("pediatri", "feberkramper")).toBe("https://www.helsebiblioteket.no/sok/pediatri?q=feberkramper");
     expect(engineForLink("https://brukerhandboken.no/")?.id).toBe("brukerhandboken");
     expect(searchUrl("nel", "hyponatremi")).toBe("https://legehandboka.no/sok?q=hyponatremi");
     expect(searchUrl("metodebok", "akutt nyresvikt")).toBe("https://metodebok.no/index.php?action=search&phrase=akutt%20nyresvikt");
