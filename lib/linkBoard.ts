@@ -98,6 +98,10 @@ export const SEARCH_ENGINES: {
   placeholder: string;
   /** Links to these sites in a link widget get a search button. */
   hosts: string[];
+  /** Links whose path starts with this get this engine before any whole-site one (a guide on a larger site). */
+  pathPrefix?: string;
+  /** Links this returns true for get no search button (a single book, where the search would not stay in it). */
+  skipLink?: (u: URL) => boolean;
   url: (q: string) => string;
 }[] = [
   {
@@ -146,6 +150,7 @@ export const SEARCH_ENGINES: {
     hint: "Metodebøker, veiledere og prosedyrer fra sykehusene",
     placeholder: "Søk i Metodebok, f.eks. hyponatremi",
     hosts: ["metodebok.no"],
+    skipLink: (u) => u.pathname.toLowerCase().startsWith("/bok/") || u.searchParams.get("action") === "book" || u.searchParams.has("book"),
     url: (q) => `https://metodebok.no/index.php?action=search&phrase=${encodeURIComponent(q)}`
   },
   {
@@ -155,6 +160,15 @@ export const SEARCH_ENGINES: {
     placeholder: "Søk i Brukerhåndboken, f.eks. ferritin",
     hosts: ["brukerhandboken.no"],
     url: (q) => `https://brukerhandboken.no/index.php?action=search&phrase=${encodeURIComponent(q)}`
+  },
+  {
+    id: "pediatri",
+    name: "Veileder i pediatri",
+    hint: "Generell veileder i pediatri på Helsebiblioteket",
+    placeholder: "Søk i pediatriveilederen, f.eks. feberkramper",
+    hosts: ["helsebiblioteket.no"],
+    pathPrefix: "/innhold/retningslinjer/pediatri",
+    url: (q) => `https://www.helsebiblioteket.no/sok/pediatri?q=${encodeURIComponent(q)}`
   }
 ];
 
@@ -162,13 +176,18 @@ export const searchEngine = (id: string | undefined) => SEARCH_ENGINES.find((e) 
 
 /** The search engine for a link's site (relis.no, www.koble.info …), if there is one. */
 export function engineForLink(url: string): (typeof SEARCH_ENGINES)[number] | null {
+  let u: URL;
   let host: string;
+  let path: string;
   try {
-    host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    u = new URL(url);
+    host = u.hostname.toLowerCase().replace(/^www\./, "");
+    path = u.pathname.toLowerCase();
   } catch {
     return null;
   }
-  return SEARCH_ENGINES.find((e) => e.hosts.includes(host)) ?? null;
+  const onHost = SEARCH_ENGINES.filter((e) => e.hosts.includes(host) && !e.skipLink?.(u));
+  return onHost.find((e) => e.pathPrefix && path.startsWith(e.pathPrefix)) ?? onHost.find((e) => !e.pathPrefix) ?? null;
 }
 
 /** Address that searches for `query`, or null when the query is empty. */

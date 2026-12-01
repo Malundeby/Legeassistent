@@ -73,9 +73,10 @@ const KIND_LABELS: { kind: WidgetKind; label: string; hint: string; icon: string
   { kind: "notes", label: "Notater", hint: "Tekst med overskrifter, lister og lenker", icon: "📝" },
   { kind: "todo", label: "Oppgaver", hint: "En enkel huskeliste", icon: "☑️" },
   { kind: "rss", label: "Nyheter", hint: "Siste saker fra Tidsskriftet, FHI og Helsedirektoratet", icon: "📰" },
-  { kind: "mangel", label: "Legemiddelmangel", hint: "Mangler der DMP sier at annet virkestoff bør vurderes, og søk i alle", icon: "💊" },
-  ...SEARCH_ENGINES.map((e) => ({ kind: "search" as const, engine: e.id, label: `Søk i ${e.name}`, hint: e.hint, icon: "🔎" }))
+  { kind: "mangel", label: "Legemiddelmangel", hint: "Mangler der DMP sier at annet virkestoff bør vurderes, og søk i alle", icon: "💊" }
 ];
+
+const SEARCH_LABELS = SEARCH_ENGINES.map((e) => ({ kind: "search" as const, engine: e.id, label: `Søk i ${e.name}`, hint: e.hint, icon: "🔎" }));
 
 type DropTarget = { column: number; beforeId: string | null };
 
@@ -339,17 +340,33 @@ function useOutside(onClose: () => void) {
 
 function AddMenu({ onPick, onClose }: { onPick: (k: WidgetKind, engine?: string) => void; onClose: () => void }) {
   const ref = useOutside(onClose);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const item = (k: (typeof KIND_LABELS)[number], sub = false) => (
+    <button
+      key={k.engine ?? k.kind}
+      type="button"
+      role="menuitem"
+      className={`lb-pop-item${sub ? " lb-pop-sub" : ""}`}
+      onClick={() => onPick(k.kind, k.engine)}
+    >
+      <span className="lb-pop-icon" aria-hidden="true">{k.icon}</span>
+      <span>
+        <strong>{k.label}</strong>
+        <small>{k.hint}</small>
+      </span>
+    </button>
+  );
   return (
     <div className="lb-pop" ref={ref} role="menu">
-      {KIND_LABELS.map((k) => (
-        <button key={k.engine ?? k.kind} type="button" role="menuitem" className="lb-pop-item" onClick={() => onPick(k.kind, k.engine)}>
-          <span className="lb-pop-icon" aria-hidden="true">{k.icon}</span>
-          <span>
-            <strong>{k.label}</strong>
-            <small>{k.hint}</small>
-          </span>
-        </button>
-      ))}
+      {KIND_LABELS.map((k) => item(k))}
+      <button type="button" role="menuitem" className="lb-pop-item" aria-expanded={searchOpen} onClick={() => setSearchOpen((o) => !o)}>
+        <span className="lb-pop-icon" aria-hidden="true">🔎</span>
+        <span>
+          <strong>Søk {searchOpen ? "▾" : "▸"}</strong>
+          <small>Søkefelt for RELIS, Felleskatalogen, NEL, Metodebok og flere</small>
+        </span>
+      </button>
+      {searchOpen && SEARCH_LABELS.map((k) => item(k, true))}
     </div>
   );
 }

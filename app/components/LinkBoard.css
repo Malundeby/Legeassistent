@@ -90,6 +90,8 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: 0 14px 34px rgba(var(--shade-rgb), 0.18);
+  max-height: 75vh;
+  overflow-y: auto;
 }
 .lb-pop-item {
   display: flex;
@@ -113,6 +115,9 @@
   display: block;
   color: var(--muted);
   font-size: 12px;
+}
+.lb-pop-item.lb-pop-sub {
+  padding-left: 26px;
 }
 .lb-pop-item.danger {
   color: #b42318;
