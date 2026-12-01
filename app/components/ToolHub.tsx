@@ -29,6 +29,7 @@ import {
 } from "@/app/utils/dateCalculator";
 import {
   type CalcThreshold,
+  type Calculator,
   calculatorRegistry,
   type PdfOption,
   scoringToolRegistry,
@@ -674,6 +675,22 @@ function CgrInterpretationTables({
   );
 }
 
+/**
+ * Starting answers for a calculator: Ja/Nei questions start at Nei (shown that way too),
+ * and the unit choices of HOMA-IR and C-peptid. Scales are left unanswered.
+ */
+function defaultCalcInputs(calc: Calculator): Record<string, string | number> {
+  const inputs: Record<string, string | number> = {};
+  calc.fields.forEach((field) => {
+    if (field.type === "select" && field.options?.length === 2 && field.options[0] === "Nei" && field.options[1] === "Ja") {
+      inputs[field.id] = "Nei";
+    }
+  });
+  if (calc.id === "homa-ir") inputs["insulinUnit"] = "pmol";
+  if (calc.id === "cpeptide-glucose") inputs["state"] = "Fastende";
+  return inputs;
+}
+
 export default function ToolHub(
   {
     initialTool,
@@ -728,7 +745,10 @@ export default function ToolHub(
   const [manualCalcScore, setManualCalcScore] = useState<number | null>(null);
   const calcScoreBarRef = useRef<HTMLDivElement>(null);
   const scoreBarRef = useRef<HTMLDivElement>(null);
-  const [calcInputs, setCalcInputs] = useState<Record<string, string | number>>({});
+  const [calcInputs, setCalcInputs] = useState<Record<string, string | number>>(() => {
+    const calc = !initialTool && initialCalc ? calculatorRegistry.find((c) => c.id === initialCalc) : undefined;
+    return calc ? defaultCalcInputs(calc) : {};
+  });
   const [copyState, setCopyState] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -1250,17 +1270,20 @@ export default function ToolHub(
     if (!activeTool) return null;
     const maxScore = activeTool.questions.reduce((s, q) => s + Math.max(...q.options.map(o => o.score)), 0);
     const totalScore = manualScore ?? activeTool.questions.reduce((s, q) => s + (answers[q.id]?.score ?? 0), 0);
-    const threshold = [...activeTool.thresholds].sort((a, b) => b.minScore - a.minScore).find(t => totalScore >= t.minScore);
-    const thresholdColor = threshold?.color ?? "#666";
     const partScores: Record<string, number> = {};
     activeTool.questions.forEach(q => {
       if (!q.part) return;
       partScores[q.part] = (partScores[q.part] ?? 0) + (answers[q.id]?.score ?? 0);
     });
+    // ASRS: the screening result is part A alone (4 of 6); part B only adds information.
+    const classifiedScore = activeTool.id === "asrs" && manualScore == null ? (partScores.a ?? 0) : totalScore;
+    const threshold = [...activeTool.thresholds].sort((a, b) => b.minScore - a.minScore).find(t => classifiedScore >= t.minScore);
+    const thresholdColor = threshold?.color ?? "#666";
+    let mandatoryUnmet = false;
     let thresholdLabel = threshold?.label ?? "Uklassifisert";
     if (activeTool.id === "eular-pmr-2012") {
       const mandatoryQuestionIds = ["pmr-mandatory-age", "pmr-mandatory-shoulder", "pmr-mandatory-crp"];
-      const mandatoryUnmet = mandatoryQuestionIds.some((qid) => {
+      mandatoryUnmet = mandatoryQuestionIds.some((qid) => {
         const answer = answers[qid];
         if (!answer) return true;
         const question = activeTool.questions.find((q) => q.id === qid);
@@ -1270,11 +1293,11 @@ export default function ToolHub(
         thresholdLabel = "Alle obligate kriterier er ikke møtt. Vær skeptisk til diagnosen.";
       }
     }
-    return { totalScore, maxScore, thresholdLabel, thresholdColor, partScores };
+    return { totalScore, maxScore, thresholdLabel, thresholdColor, partScores, mandatoryUnmet };
   }, [activeTool, answers, manualScore]);
 
   const activeScoreTier = activeTool && scoreSummary
-    ? getScoreToolTier(activeTool.id, scoreSummary.totalScore, scoreSummary.partScores)
+    ? (scoreSummary.mandatoryUnmet ? "pmr-unlikely" : getScoreToolTier(activeTool.id, scoreSummary.totalScore, scoreSummary.partScores))
     : undefined;
 
   const summaryText = activeTool && scoreSummary ? `${activeTool.name}: ${scoreSummary.totalScore}/${scoreSummary.maxScore} (${scoreSummary.thresholdLabel})` : "";
@@ -1295,7 +1318,7 @@ export default function ToolHub(
     : 0;
   const calcMaxScore = useMemo(() => {
     if (calcResult) return calcResult.maxScore;
-    if (!activeCalc || !calcScoreBarIsDraggable) return 0;
+    if (!activeCalc) return 0;
     if (activeCalc.id in calcScoreFormulaMaxScores) return calcScoreFormulaMaxScores[activeCalc.id];
     return activeCalc.fields.reduce((sum, field) => {
       if (field.type !== "select" || !field.options) return sum;
@@ -1374,36 +1397,8 @@ export default function ToolHub(
     setShowIndication(false);
     setShowAboutTest(false);
     setManualCalcScore(null);
-    // Initialize inputs with default values for select fields
     const calc = sortedCalcs.find(c => c.id === id);
-    if (calc) {
-      const initialInputs: Record<string, string | number> = {};
-      calc.fields.forEach(field => {
-        if (field.type === "select" && field.options) {
-          const isYesNo = field.options.length === 2 && 
-                          field.options[0] === "Nei" && 
-                          field.options[1] === "Ja";
-          const isHorizontalOrVertical = calc.layout === "horizontal" || calc.layout === "vertical-select";
-          
-          if (isYesNo) {
-            // Default Yes/No fields to "Nei" (0 points)
-            initialInputs[field.id] = "Nei";
-          } else if (isHorizontalOrVertical && field.options[0]) {
-            // Default horizontal/vertical-select fields to first option (usually 0)
-            initialInputs[field.id] = field.options[0];
-          }
-        }
-      });
-      if (calc.id === "homa-ir") {
-        initialInputs["insulinUnit"] = "pmol";
-      }
-      if (calc.id === "cpeptide-glucose") {
-        initialInputs["state"] = "Fastende";
-      }
-      setCalcInputs(initialInputs);
-    } else {
-      setCalcInputs({});
-    }
+    setCalcInputs(calc ? defaultCalcInputs(calc) : {});
   };
   const handleInputChange = (fid: string, v: string | number) => { setManualCalcScore(null); setCalcInputs(p => ({ ...p, [fid]: v })); };
   const handleCopy = async (t: string) => { try { await navigator.clipboard.writeText(t); setCopyState("Kopiert!"); setTimeout(() => setCopyState(""), 2000); } catch { setCopyState("Feilet"); } };
@@ -3102,7 +3097,8 @@ export default function ToolHub(
                           </div>
                           {(() => {
                             const yesIndex = f.options?.indexOf("Ja") ?? -1;
-                            if (yesIndex === -1) return null;
+                            // Only score calculators show points (not PSA, DOAK and other lookups).
+                            if (yesIndex === -1 || activeCalc.thresholds.length < 2) return null;
                             const points = getFieldOptionScore(f, "Ja", yesIndex);
                             if (!points) return null;
                             return (
@@ -3131,7 +3127,7 @@ export default function ToolHub(
                   <div style={{ margin: '20px 0', maxWidth: 700, display: 'flex', justifyContent: 'center' }}>
                     <button
                       type="button"
-                      onClick={() => { setCalcInputs({}); setManualCalcScore(null); }}
+                      onClick={() => { setCalcInputs(defaultCalcInputs(activeCalc)); setManualCalcScore(null); }}
                       style={{
                         padding: '10px 24px',
                         background: 'var(--muted)',
@@ -3153,7 +3149,7 @@ export default function ToolHub(
                 )}
                 
                 {/* Visual score indicator for calculators - always show when thresholds exist (except BMI) */}
-                {activeCalc && activeCalc.thresholds && activeCalc.thresholds.length > 0 && activeCalc.id !== 'bmi' && (
+                {activeCalc && activeCalc.thresholds && activeCalc.thresholds.length > 1 && activeCalc.id !== 'bmi' && (
                   <div style={{ margin: '20px 0', maxWidth: 700 }}>
                     <div
                       ref={calcScoreBarIsDraggable ? calcScoreBarRef : undefined}
