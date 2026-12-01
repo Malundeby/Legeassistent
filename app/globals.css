@@ -395,8 +395,13 @@ header p {
 
 .tabbar {
   display: inline-flex;
+  /* Fanene brytes til flere linjer når vinduet er for smalt, i stedet for å gjøre siden bredere. */
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
   background: var(--panel-2);
-  border-radius: 999px;
+  /* 22px gir pilleform på én linje og pene hjørner når fanene går over to linjer. */
+  border-radius: 22px;
   border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
   overflow: hidden;
   padding: 4px;
@@ -404,6 +409,7 @@ header p {
 }
 
 .tab {
+  white-space: nowrap;
   padding: 8px 16px;
   border: none;
   background: transparent;
@@ -432,7 +438,49 @@ header p {
 .tool-actions {
   gap: 10px;
   margin-bottom: 0;
-  align-items: center;
+  align-items: flex-start;
+}
+
+/* Søk-knappen og fanene på samme linje; fanene brytes selv ved behov. */
+.row.tool-actions {
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tool-actions > .tool-action {
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+
+/* Mellomstore skjermer (små bærbare, delt skjerm): mindre luft rundt innholdet og kompaktere faner. */
+@media (max-width: 1280px) {
+  main {
+    padding: 24px 24px 40px;
+  }
+  header {
+    padding: 18px 28px;
+  }
+  .account-bar {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .tab {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 900px) {
+  main {
+    padding: 18px 16px 40px;
+  }
+  header {
+    padding: 16px 20px;
+  }
+  h1 {
+    font-size: 26px;
+  }
 }
 
 .tool-action {
@@ -2209,7 +2257,16 @@ ul li::marker {
     border-radius: 18px;
   }
 
+  .row.tool-actions {
+    flex-wrap: wrap;
+  }
+
+  .tool-actions > .tool-action {
+    margin-top: 0;
+  }
+
   .tab {
+    white-space: normal;
     padding: 9px 2px;
     font-size: 12px;
     line-height: 1.2;
@@ -2217,6 +2274,13 @@ ul li::marker {
     border-radius: 14px;
     hyphens: manual;
     overflow-wrap: anywhere;
+  }
+}
+
+/* Svært smale telefoner: tre faner per rad, så ingen ord må deles midt i. */
+@media (max-width: 380px) and (orientation: portrait) {
+  .tabbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

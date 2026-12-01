@@ -76,7 +76,7 @@ const tabs: Record<TabKey, string> = {
   overviews: "Oversikter",
   takster: "Takster",
   helsesekretaer: "Helse\u00ADsekretær",
-  kasuistikker: "Kasuistikker",
+  kasuistikker: "Kasu\u00ADistikker",
   fraser: "Fraser",
   bilder: "Bilder"
 };
