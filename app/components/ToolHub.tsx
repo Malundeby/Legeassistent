@@ -1,6 +1,7 @@
 
 "use client";
 
+import { GO_START_EVENT } from "./SiteHeader";
 import { useMemo, useState, useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import ComboBox from "./ComboBox";
@@ -1449,6 +1450,18 @@ export default function ToolHub(
     }
     setActiveTab(tab);
   };
+
+  // The logo in the top bar leads back to Lenker, also when the start page is already open.
+  const handleTabChangeRef = useRef(handleTabChange);
+  handleTabChangeRef.current = handleTabChange;
+  useEffect(() => {
+    const goStart = () => {
+      setFocusedItemId(null);
+      handleTabChangeRef.current("guides");
+    };
+    window.addEventListener(GO_START_EVENT, goStart);
+    return () => window.removeEventListener(GO_START_EVENT, goStart);
+  }, []);
 
   const searchIndex = useMemo<SearchEntry[]>(() => {
     const entries: SearchEntry[] = [];

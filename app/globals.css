@@ -318,6 +318,70 @@ header p {
   font-size: 13px;
 }
 
+/* Logo and name in the top bar: a link back to the start page (Lenker). */
+.site-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 12px;
+}
+.site-home:hover .site-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.site-home:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.site-name {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+  margin: 0;
+  color: inherit;
+}
+.site-header.compact {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.site-header.compact .site-name {
+  font-size: 22px;
+}
+
+/* The top bar on pages that keep it outside their own <main>: same width as on the start page. */
+.site-top {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+.site-top > header {
+  margin-bottom: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+@media (max-width: 1280px) {
+  .site-top {
+    padding: 0 24px;
+  }
+}
+@media (max-width: 900px) {
+  .site-top {
+    padding: 0 16px;
+  }
+  .site-name {
+    font-size: 26px;
+  }
+  .site-header.compact .site-name {
+    font-size: 20px;
+  }
+}
+
 .section {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -2293,6 +2357,11 @@ ul li::marker {
   align-items: flex-start;
   justify-content: center;
   padding: 12vh 16px 48px;
+}
+
+.site-top + .auth-page {
+  min-height: 0;
+  padding-top: 8vh;
 }
 
 .auth-card {

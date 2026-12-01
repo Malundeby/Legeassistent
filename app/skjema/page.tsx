@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { version as pdfjsVersion } from "pdfjs-dist/package.json";
+import { SiteTop } from "@/app/components/SiteHeader";
 import SkjemaClient from "@/app/components/skjema/SkjemaClient";
 import { pdfWorkerSrc } from "@/app/utils/pdfSkjema";
 
@@ -24,6 +25,7 @@ export default function SkjemaPage() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: PRELOAD_SCRIPT }} />
+      <SiteTop />
       <Suspense fallback={null}>
         <SkjemaClient
           workerSrc={workerSrc}

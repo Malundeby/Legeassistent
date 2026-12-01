@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { MIN_PASSWORD_LENGTH, authErrorMessage } from "@/lib/auth";
+import { SiteTop } from "@/app/components/SiteHeader";
 
 /**
  * Reached from the password reset e-mail via /auth/callback, which has
@@ -49,43 +50,46 @@ export default function NewPasswordPage() {
   }
 
   return (
-    <main className="auth-page">
-      <div className="auth-card">
-        <h1>Nytt passord</h1>
-        <form onSubmit={handleSubmit}>
-          <label className="auth-field">
-            <span>Nytt passord (minst {MIN_PASSWORD_LENGTH} tegn)</span>
-            <input
-              type="password"
-              name="new-password"
-              autoComplete="new-password"
-              required
-              minLength={MIN_PASSWORD_LENGTH}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <label className="auth-field">
-            <span>Gjenta passord</span>
-            <input
-              type="password"
-              name="confirm-password"
-              autoComplete="new-password"
-              required
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-          </label>
-          <button type="submit" className="auth-button" disabled={status === "sending"}>
-            {status === "sending" ? "Lagrer …" : "Lagre nytt passord"}
-          </button>
-          {status === "error" && (
-            <p className="auth-error" role="alert">
-              {errorMsg}
-            </p>
-          )}
-        </form>
-      </div>
-    </main>
+    <>
+      <SiteTop />
+      <main className="auth-page">
+        <div className="auth-card">
+          <h1>Nytt passord</h1>
+          <form onSubmit={handleSubmit}>
+            <label className="auth-field">
+              <span>Nytt passord (minst {MIN_PASSWORD_LENGTH} tegn)</span>
+              <input
+                type="password"
+                name="new-password"
+                autoComplete="new-password"
+                required
+                minLength={MIN_PASSWORD_LENGTH}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            <label className="auth-field">
+              <span>Gjenta passord</span>
+              <input
+                type="password"
+                name="confirm-password"
+                autoComplete="new-password"
+                required
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="auth-button" disabled={status === "sending"}>
+              {status === "sending" ? "Lagrer …" : "Lagre nytt passord"}
+            </button>
+            {status === "error" && (
+              <p className="auth-error" role="alert">
+                {errorMsg}
+              </p>
+            )}
+          </form>
+        </div>
+      </main>
+    </>
   );
 }
