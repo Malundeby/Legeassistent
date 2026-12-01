@@ -1,4 +1,5 @@
 import TakstQuiz from "@/app/components/TakstQuiz";
+import { SiteTop } from "@/app/components/SiteHeader";
 
 export const metadata = {
   title: "Takstquiz | Legeassistent",
@@ -7,8 +8,11 @@ export const metadata = {
 
 export default function QuizPage() {
   return (
-    <main>
-      <TakstQuiz />
-    </main>
+    <>
+      <SiteTop />
+      <main>
+        <TakstQuiz />
+      </main>
+    </>
   );
 }

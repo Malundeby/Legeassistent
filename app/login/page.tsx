@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { authErrorMessage } from "@/lib/auth";
+import { SiteTop } from "@/app/components/SiteHeader";
 
 function LoginForm() {
   const router = useRouter();
@@ -100,10 +101,13 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className="auth-page">
-      <Suspense fallback={<div className="auth-card" />}>
-        <LoginForm />
-      </Suspense>
-    </main>
+    <>
+      <SiteTop />
+      <main className="auth-page">
+        <Suspense fallback={<div className="auth-card" />}>
+          <LoginForm />
+        </Suspense>
+      </main>
+    </>
   );
 }
