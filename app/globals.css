@@ -2277,6 +2277,13 @@ ul li::marker {
   }
 }
 
+/* Svært smale telefoner: tre faner per rad, så ingen ord må deles midt i. */
+@media (max-width: 380px) and (orientation: portrait) {
+  .tabbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* ---------- Innlogging ---------- */
 
 .auth-page {
