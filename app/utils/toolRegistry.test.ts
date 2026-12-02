@@ -1,3 +1,4 @@
+import calculatorsData from "../../data/calculators.json";
 import { describe, expect, it } from "vitest";
 import {
   listToolLinks,
@@ -19,7 +20,7 @@ describe("toolRegistry", () => {
     const bmiCalculator = calculatorRegistry.find((calculator) => calculator.id === "bmi");
 
     expect(bmiCalculator).toBeDefined();
-    expect(bmiCalculator?.name).toBe("⚖️ BMI-kalkulator");
+    expect(bmiCalculator).toEqual(calculatorsData.find((calculator) => calculator.id === "bmi"));
   });
 
   it("only reports aliases for real registry entries", () => {
