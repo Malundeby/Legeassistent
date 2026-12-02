@@ -15,6 +15,37 @@ export function getFieldOptionScore(
   return index + 1;
 }
 
+/** Lower and upper bound (inclusive) of an option such as "<65", "65–69", "≥80" or "30-60". */
+function optionRange(option: string): [number, number] | null {
+  const t = option.replace(/\s/g, "").replace(",", ".");
+  let m = t.match(/^(\d+(?:\.\d+)?)[–-](\d+(?:\.\d+)?)$/);
+  if (m) return [parseFloat(m[1]), parseFloat(m[2])];
+  m = t.match(/^(<|≤|>|≥)(\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const n = parseFloat(m[2]);
+  if (m[1] === "<") return [-Infinity, n - 1e-9];
+  if (m[1] === "≤") return [-Infinity, n];
+  if (m[1] === ">") return [n + 1e-9, Infinity];
+  return [n, Infinity];
+}
+
+/**
+ * The option a select value stands for: the option itself, or, when a number was typed
+ * into the box, the option whose range holds it ("72" → "70–74"). Null when nothing matches,
+ * so free text never counts as points.
+ */
+export function resolveOption(options: string[] | undefined, value: unknown): string | null {
+  if (!options || value === undefined || value === null || value === "") return null;
+  const v = String(value).trim();
+  if (options.includes(v)) return v;
+  if (!/^\d+(?:[.,]\d+)?$/.test(v)) return null;
+  const n = parseFloat(v.replace(",", "."));
+  return options.find((o) => {
+    const r = optionRange(o);
+    return r !== null && n >= r[0] && n <= r[1];
+  }) ?? null;
+}
+
 export interface ToolHubCalcResult {
   value: string;
   label: string;
@@ -355,7 +386,8 @@ export function calculateToolHubCalcResult(
   }
 
   if (activeCalc.id === "psa-age-adjusted") {
-    const ageGroup = String(calcInputs["age"]);
+    const ageField = activeCalc.fields.find((f) => f.id === "age");
+    const ageGroup = resolveOption(ageField?.options, calcInputs["age"]) ?? "";
     const psaValue = Number(calcInputs["psa-value"]);
     const using5ARI = calcInputs["five-alpha-reductase"] === "Ja";
 
@@ -538,13 +570,15 @@ export function calculateToolHubCalcResult(
       for (const field of activeCalc.fields) {
         const value = calcInputs[field.id];
         if (field.type === "select" && field.options) {
-          if (!value) {
+          const option = resolveOption(field.options, value);
+          if (option === null) {
             hasAllValues = false;
             break;
           }
+          // CHA₂DS₂-VA: age 65–74 and age ≥75 can not both count.
+          if (activeCalc.id === "chadsvasc" && field.id === "age65" && calcInputs["age75"] === "Ja") continue;
 
-          const selectedIndex = field.options.indexOf(String(value));
-          totalScore += getFieldOptionScore(field, String(value), selectedIndex);
+          totalScore += getFieldOptionScore(field, option, field.options.indexOf(option));
         }
       }
 
@@ -670,7 +704,7 @@ export function calculateToolHubCalcResult(
       guideText = `DOAC-score: ${totalScore} poeng.\n\nDet finnes ingen validert grenseverdi eller offisiell risikokategori for DOAC-scoren – den er en kontinuerlig skala der hvert ekstra poeng er assosiert med økt relativ blødningsrisiko (~48,7 % økning per poeng i utviklingsstudien). Skåren er ment å utfylle HAS-BLED, ikke erstatte den, og skal brukes til delt beslutningstaking sammen med pasienten – ikke som eneste grunnlag for å avstå fra eller redusere antikoagulasjonsbehandling.`;
     } else if (activeCalc.id === "hasbled") {
       if (totalScore <= 2) {
-        guideText = "Lav blødningsrisiko.\nVelg antikoagulasjonsbehandling basert på CHA₂DS₂-VA og nasjonale retningslinjer.";
+        guideText = `${totalScore === 0 ? "Lav" : "Moderat"} blødningsrisiko.\nVelg antikoagulasjonsbehandling basert på CHA₂DS₂-VA og nasjonale retningslinjer. Korriger modifiserbare risikofaktorer.`;
       } else {
         guideText = "Høy blødningsrisiko.\nVed HAS-BLED ≥3 anbefaler ESC:\n• Ikke seponer eller unnlat antikoagulasjon alene på bakgrunn av høy HAS-BLED-skår — hvis CHA₂DS₂-VA tilsier indikasjon, skal pasienten som regel likevel antikoaguleres. Høy blødningsrisiko er sjelden en kontraindikasjon i seg selv.\n• Tettere klinisk oppfølging — hyppigere kontroller (f.eks. etter 4 uker, så hver 3.–6. måned i stedet for årlig).\n• Korriger modifiserbare faktorer aktivt: behandle hypertensjon til mål, seponer NSAIDs/platehemmere som ikke er strengt indisert, reduser alkoholforbruk, stabiliser INR (evt. bytt fra warfarin til DOAK – DOAK har generelt lavere blødningsrisiko, spesielt intrakranial blødning).\n• Vurder DOAK fremfor vitamin K-antagonist ved høy blødningsrisiko, siden dette i seg selv reduserer risiko uten å redusere effekten mot slag.\n• Vurder dosejustering av DOAK der det er indisert (nyrefunksjon, alder, vekt – offisielle dosereduksjonskriterier), ikke egenhendig underdosering.";
       }
