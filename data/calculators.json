@@ -1,7 +1,7 @@
 [
   {
     "id": "bmi",
-    "name": "⚖️ BMI-kalkulator",
+    "name": "BMI-kalkulator",
     "description": "Beregn kroppsmasseindeks (BMI).",
     "fields": [
       {
@@ -266,7 +266,7 @@
   },
   {
     "id": "ccs",
-    "name": "❤️ CCS Angina",
+    "name": "CCS Angina",
     "description": "Canadian Cardiovascular Society angina klassifikasjon.",
     "layout": "vertical-select",
     "fields": [
@@ -310,7 +310,7 @@
   },
   {
     "id": "nyha",
-    "name": "❤️ NYHA (hjertesvikt)",
+    "name": "NYHA (hjertesvikt)",
     "description": "New York Heart Association klassifikasjon for hjertesvikt",
     "layout": "vertical-select",
     "fields": [
@@ -354,7 +354,7 @@
   },
   {
     "id": "chadsvasc",
-    "name": "❤️ CHA₂DS₂-VA",
+    "name": "CHA₂DS₂-VA",
     "description": "Slagrisiko ved atrieflimmer. Vurdering av antikoagulasjonsindikasjon.",
     "fields": [
       {
@@ -453,7 +453,7 @@
   },
   {
     "id": "hasbled",
-    "name": "❤️ HAS-BLED",
+    "name": "HAS-BLED",
     "description": "Blødningsrisiko ved antikoagulasjon. Brukes ved atrieflimmer.",
     "fields": [
       {
@@ -561,7 +561,7 @@
   },
   {
     "id": "mmrc",
-    "name": "🫁 mMRC (KOLS)",
+    "name": "mMRC (KOLS)",
     "description": "Modified Medical Research Council dyspnøskala.",
     "layout": "vertical-select",
     "fields": [
@@ -611,7 +611,7 @@
   },
   {
     "id": "cat",
-    "name": "🫁 CAT (KOLS)",
+    "name": "CAT (KOLS)",
     "description": "COPD Assessment Test. KOLS-symptombelastning.",
     "pdfUrl": "/pdfs/Utredningsskjema-KOLS-(CAT).pdf",
     "layout": "horizontal",
@@ -749,7 +749,7 @@
   },
   {
     "id": "crb65",
-    "name": "🫁 CRB-65",
+    "name": "CRB-65",
     "description": "Alvorlighetsgrad ved samfunnservervet pneumoni.",
     "fields": [
       {
@@ -812,7 +812,7 @@
   },
   {
     "id": "act",
-    "name": "🫁 Astma kontroll voksne",
+    "name": "Astma kontroll voksne",
     "description": "Asthma Control Test for voksne (12 år+). Astmakontroll siste 4 uker.",
     "pdfUrl": "/pdfs/Utredningsskjema-ACT-voksne.pdf",
     "layout": "horizontal",
@@ -901,7 +901,7 @@
   },
   {
     "id": "act-child",
-    "name": "🫁 Astma kontroll barn",
+    "name": "Astma kontroll barn",
     "description": "Childhood Asthma Control Test (4-11 år). 4 spørsmål til barnet + 3 til foreldre.",
     "pdfUrl": "/pdfs/Utredningsskjema-ACT-barn.pdf",
     "layout": "horizontal",
@@ -1015,7 +1015,7 @@
   },
   {
     "id": "fib4",
-    "name": "🧪 FIB-4",
+    "name": "FIB-4",
     "description": "Leverfibrose-indeks. Indikasjon: Pasienter med kjente risikofaktorer for leversykdom, inkludert kronisk hepatitt, alkoholisk leversykdom, ikke-alkoholisk fettleversykdom (NAFLD) og kolestatiske/metabolske leversykdommer. Pasienter med kjent leverfibrose bør få fibrose evaluert over tid for å vurdere progresjon eller stabilisering.",
     "fields": [
       {
@@ -1074,7 +1074,7 @@
   },
   {
     "id": "ipss",
-    "name": "💧 IPSS-8 (prostata)",
+    "name": "IPSS-8 (prostata)",
     "description": "International Prostate Symptom Score. Vannlatingsplager ved BPH.",
     "pdfUrl": "/pdfs/Utredningsskjema-IPSS.pdf",
     "layout": "horizontal",
@@ -1217,7 +1217,7 @@
   },
   {
     "id": "wells-dvt",
-    "name": "🩸 Wells DVT",
+    "name": "Wells DVT",
     "description": "Klinisk sannsynlighet for dyp venetrombose (DVT).",
     "fields": [
       {
@@ -1338,7 +1338,7 @@
   },
   {
     "id": "wells-pe",
-    "name": "🩸 Wells Lungeemboli",
+    "name": "Wells Lungeemboli",
     "description": "Klinisk sannsynlighet for lungeemboli (LE).",
     "fields": [
       {
@@ -1451,7 +1451,7 @@
   },
   {
     "id": "homa-ir",
-    "name": "🧪 HOMA-IR",
+    "name": "HOMA-IR",
     "description": "Homeostatic Model Assessment for Insulin Resistance. Vurderer insulinresistens ut fra fastende glukose og insulin (mmol/L).",
     "fields": [
       {
@@ -1499,7 +1499,7 @@
   },
   {
     "id": "cpeptide-glucose",
-    "name": "🧪 C-peptid/glukose-ratio",
+    "name": "C-peptid/glukose-ratio",
     "description": "Vurderer endogen insulinsekresjon/betacellefunksjon hos pasienter med diabetes/prediabetes, basert på C-peptid og glukose.",
     "fields": [
       {
@@ -1551,7 +1551,7 @@
   },
   {
     "id": "doak-dosing",
-    "name": "💊 DOAK-dosering",
+    "name": "DOAK-dosering",
     "description": "Dosering av direkte orale antikoagulantia (DOAK). Velg preparat og pasientfaktorer for å få doseanbefalinger.",
     "fields": [
       {
@@ -1617,7 +1617,7 @@
   },
   {
     "id": "doac-score",
-    "name": "🩸 DOAC-score",
+    "name": "DOAC-score",
     "description": "Estimerer individuell blødningsrisiko hos atrieflimmerpasienter som står på DOAK.",
     "fields": [
       {
@@ -1774,7 +1774,7 @@
   },
   {
     "id": "psa-age-adjusted",
-    "name": "🧪 Aldersjustert PSA",
+    "name": "Aldersjustert PSA",
     "description": "Aldersjustert PSA-referanseverdi. OBS: PSA-stigning ved bruk av 5-alfa-reduktasehemmer (finasterid/dutasterid) - PSA-verdi skal dobles for korrekt tolkning.",
     "fields": [
       {
@@ -1818,7 +1818,7 @@
   },
   {
     "id": "anemia-assessment",
-    "name": "🩸 Anemivurdering",
+    "name": "Anemivurdering",
     "description": "Hjelp til vurdering av anemi basert på Hb, MCV, ferritin og andre labverdier. Lim inn relevante labverdier.",
     "fields": [
       {

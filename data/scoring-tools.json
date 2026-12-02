@@ -1,7 +1,7 @@
 [
   {
     "id": "madrs",
-    "name": "🧠 MADRS (depresjon)",
+    "name": "MADRS (depresjon)",
     "description": "Montgomery-Åsberg Depression Rating Scale. 10 spørsmål om depresjon.",
     "pdfUrl": "/pdfs/Utredningsskjema-MADRS-klinikerutgave.pdf",
     "patientPdfUrl": "/pdfs/Utredningsskjema-MADRS-pasientutgave.pdf",
@@ -194,7 +194,7 @@
   },
   {
     "id": "gad-7",
-    "name": "🧠 GAD-7 (angst)",
+    "name": "GAD-7 (angst)",
     "description": "Generalized Anxiety Disorder 7-item scale. Siste 2 uker.",
     "pdfUrl": "/pdfs/TBR-GAD-7-pdf.pdf",
     "questions": [
@@ -315,7 +315,7 @@
   },
   {
     "id": "asrs",
-    "name": "🧠 ASRS v1.1 (ADHD)",
+    "name": "ASRS v1.1 (ADHD)",
     "description": "Adult ADHD Self-Report Scale. 18 spørsmål – Del A (screening) + Del B (symptomer).",
     "pdfUrl": "/pdfs/Utredningsskjema-ASRS.pdf",
     "layout": "vertical",
@@ -581,7 +581,7 @@
   },
   {
     "id": "audit",
-    "name": "🧠 AUDIT - Kartlegging",
+    "name": "AUDIT - Kartlegging",
     "description": "Alcohol Use Disorders Identification Test. 10 spørsmål om alkoholbruk.",
     "pdfUrl": "/pdfs/TBR-AUDIT.pdf",
     "questions": [
@@ -743,7 +743,7 @@
   },
   {
     "id": "eular-ra-2010",
-    "name": "🦴 EULAR 2010 Revmatoid Artritt",
+    "name": "EULAR 2010 Revmatoid Artritt",
     "description": "ACR/EULAR 2010 klassifikasjonskriterier for revmatoid artritt. Skår ≥6/10 tyder på RA (forutsatt at synovitt ikke forklares bedre av annen diagnose).",
     "questions": [
       {
@@ -816,7 +816,7 @@
   },
   {
     "id": "eular-pmr-2012",
-    "name": "🦴 EULAR 2012 Polymyalgia Rheumatica",
+    "name": "EULAR 2012 Polymyalgia Rheumatica",
     "description": "EULAR/ACR 2012 klassifikasjonskriterier for polymyalgia rheumatica (PMR). Obligatorisk: alder ≥50 år, bilateral skuldersmerte og unormal CRP/SR. Skår ≥4 (uten ultralyd) støtter PMR.",
     "questions": [
       {
@@ -909,7 +909,7 @@
   },
   {
     "id": "ciwa-ar",
-    "name": "🍷 CIWA-A - Abstinensskår",
+    "name": "CIWA-A - Abstinensskår",
     "description": "Clinical Institute Withdrawal Assessment for Alcohol, revised. Vurder puls og blodtrykk separat. Maks 67 poeng.",
     "pdfUrl": "/pdfs/Utredningsverkt%C3%B8y-CIWA-alkohol.pdf",
     "questions": [
@@ -1089,7 +1089,7 @@
   },
   {
     "id": "ciwa-b",
-    "name": "💊 CIWA-B - Abstinensskår",
+    "name": "CIWA-B - Abstinensskår",
     "description": "Clinical Institute Withdrawal Assessment Scale for Benzodiazepines. Spørsmål 1–17 pasientrapport, 18–20 klinisk observasjon. Maks 80 poeng.",
     "pdfUrl": "/pdfs/Utredningsverk-CIWA-skjema%20benzodiazepiner.pdf",
     "questions": [
@@ -1388,7 +1388,7 @@
   },
   {
     "id": "cage",
-    "name": "🍺 CAGE - Rask screening",
+    "name": "CAGE - Rask screening",
     "description": "Rask screening for alkoholmisbruk. 4 ja/nei-spørsmål.",
     "questions": [
       {
@@ -1467,7 +1467,7 @@
   },
   {
     "id": "alvarado",
-    "name": "🔬 Alvarado-skår",
+    "name": "Alvarado-skår",
     "description": "Klinisk skåringsverktøy for sannsynlighet for akutt appendisitt. 8 kriterier, maks 10 poeng.",
     "questions": [
       {
