@@ -172,6 +172,9 @@ export default function AhaBlodtrykk2025() {
             validert for norsk befolkning. Retningen er likevel den samme som i europeiske anbefalinger (ESC 2024): tidligere
             behandling, systolisk mål i området 120 til 129 når det tåles, og bred bruk av kombinasjonstabletter.
           </p>
+          <p>
+            <Link href="/artikler/blodtrykk-usa-norge">Se sammenligning av amerikanske og norske anbefalinger →</Link>
+          </p>
         </aside>
 
         <footer className="art-sources">
