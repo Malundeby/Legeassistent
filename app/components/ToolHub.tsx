@@ -4150,6 +4150,7 @@ export default function ToolHub(
 
       {activeTab === "takster" && (
         <div style={{ marginTop: 20 }}>
+          <Takstkartotek />
           <Link
             href="/quiz"
             onClick={() => trackOpen({ slug: "quiz" })}
@@ -4158,7 +4159,7 @@ export default function ToolHub(
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 16,
-              marginBottom: 20,
+              marginTop: 20,
               padding: '16px 20px',
               borderRadius: 14,
               border: '1px solid var(--border-soft)',
@@ -4176,7 +4177,6 @@ export default function ToolHub(
             </div>
             <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--primary)', whiteSpace: 'nowrap' }}>Start quiz →</span>
           </Link>
-          <Takstkartotek />
         </div>
       )}
 
