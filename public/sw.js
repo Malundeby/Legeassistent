@@ -13,7 +13,7 @@
 //     not touched by the service worker at all.
 //
 // Bump CACHE_NAME when the strategy changes; old caches are deleted on activate.
-const CACHE_NAME = "legeassistent-v4";
+const CACHE_NAME = "legeassistent-v5";
 const OFFLINE_URL = "/";
 
 self.addEventListener("install", (event) => {
@@ -61,6 +61,9 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/admin") ||
+    // Personal pages and the phone page for patient photos are never stored on the device.
+    url.pathname.startsWith("/bilder") ||
+    url.pathname.startsWith("/profil") ||
     url.pathname.startsWith("/auth") ||
     url.pathname.startsWith("/login") ||
     url.pathname.startsWith("/signup") ||
