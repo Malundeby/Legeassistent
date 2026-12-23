@@ -1,4 +1,5 @@
 import type { Calculator, ScoringTool } from "./toolRegistry";
+import { duplicateTools, SUKK_URL } from "./contentCleanup";
 
 export interface PostitItem {
   id: string;
@@ -40,7 +41,7 @@ const postitTitles: Record<string, string> = {
   revmatologi: "Revmatologi"
 };
 
-const excludedCalcIds = new Set(["doak-dosing", "anemia-assessment"]);
+const excludedCalcIds = new Set(["doak-dosing", "anemia-assessment", ...Object.keys(duplicateTools)]);
 
 const calcPostitMap: Record<string, { boxId: string; label?: string; subcategory?: string }> = {
   bmi: { boxId: "generelle", label: "BMI" },
@@ -88,7 +89,7 @@ const specialCalculatorItems: PostitItem[] = [
 
 const externalPostitItemsByBox: Record<string, Array<{ id: string; label: string; url: string; subcategory?: string }>> = {
   svangerskap: [
-    { id: "obs-sukk-s", label: "SUKK-S skår", url: "https://www.google.com/search?q=SUKK-S+sk%C3%A5r" }
+    { id: "obs-sukk-s", label: "SUKK-S skår", url: SUKK_URL }
   ]
 };
 

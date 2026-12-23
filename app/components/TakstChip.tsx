@@ -1,6 +1,7 @@
 import { TAKSTER } from "@/app/utils/takstkartotek";
+import { gjeldendeTakst } from "@/app/utils/takstJusteringer";
 
-const BY_CODE = new Map(TAKSTER.map((t) => [t.code, t]));
+const BY_CODE = new Map(TAKSTER.map((t) => [t.code, gjeldendeTakst(t)]));
 
 /** Small badge with takst code and name, looked up in the takstkartotek. */
 export default function TakstChip({ code }: { code: string }) {

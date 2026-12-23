@@ -55,10 +55,11 @@ import {
   specialCalcTabTitle,
   type SpecialCalcTab
 } from "@/app/utils/specialCalculators";
-import { calculateToolHubCalcResult, getFieldOptionScore } from "@/app/utils/toolHubCalcEngine";
+import { calcInputError, calculateToolHubCalcResult, getFieldOptionScore } from "@/app/utils/toolHubCalcEngine";
 import { getScoreToolTier } from "@/app/utils/toolHubScoreEngine";
 import { defaultLinkBoxes } from "@/app/utils/toolHubLinks";
 import { getSectionContent, groupByCategory } from "@/app/utils/contentItems";
+import { duplicateTools } from "@/app/utils/contentCleanup";
 import { trackOpen } from "@/app/utils/trackEvent";
 import { TELEFONRAD } from "@/app/utils/telefonrad";
 import { skjemaHref } from "@/app/utils/pdfSkjema";
@@ -100,6 +101,13 @@ const tabSlugs: Record<TabKey, string> = {
 };
 
 const tabOrder: TabKey[] = ["guides", "diagnoses", "news", "widgets", "tools", "resources", "patientinfo", "overviews", "takster", "helsesekretaer", "kasuistikker", "fraser", "bilder"];
+
+/** Fanene som alltid vises. Resten ligger bak «Mer», så menyen får plass på én linje. */
+const mainTabs: TabKey[] = ["guides", "diagnoses", "tools", "resources", "patientinfo", "takster", "fraser"];
+const moreTabs: TabKey[] = tabOrder.filter((t) => !mainTabs.includes(t));
+
+/** Kalkulatorer uten kopier av samme verktøy. */
+const shownCalcs = calculatorRegistry.filter((c) => !duplicateTools[c.id]);
 
 interface ResourceCardVariant {
   label: string;
@@ -706,6 +714,8 @@ export default function ToolHub(
 ) {
   const { name: profileName, signature: profileSig } = useProfile();
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab ?? "guides");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreShown = moreOpen || moreTabs.includes(activeTab);
   // Keep the phrase catalog mounted once opened, so its floating window survives tab switches.
   const [fraserMounted, setFraserMounted] = useState(initialTab === "fraser");
   useEffect(() => {
@@ -777,7 +787,7 @@ export default function ToolHub(
   const [avgPrevUnits, setAvgPrevUnits] = useState("0");
   const [showAvgUnitsPicker, setShowAvgUnitsPicker] = useState(false);
   const [avgNextDate, setAvgNextDate] = useState(() => getTodayIso());
-  const [calcTab, setCalcTab] = useState<SpecialCalcTab>("date");
+  const [calcTab, setCalcTab] = useState<SpecialCalcTab>((!initialTool && getSpecialCalcTab(initialCalc ?? "")) || "date");
   const [pregnancyDate, setPregnancyDate] = useState("");
   const [pregnancyPara, setPregnancyPara] = useState("");
   const [pregnancyWeightKg, setPregnancyWeightKg] = useState("");
@@ -795,7 +805,7 @@ export default function ToolHub(
 
   const sortedTools = scoringToolRegistry;
 
-  const sortedCalcs = calculatorRegistry;
+  const sortedCalcs = shownCalcs;
 
   interface KalkulatorItem {
     contentId: string;
@@ -1306,10 +1316,11 @@ export default function ToolHub(
     : "";
 
   const calcResult = useMemo(() => calculateToolHubCalcResult(activeCalc, calcInputs, manualCalcScore), [activeCalc, calcInputs, manualCalcScore]);
+  const calcError = calcInputError(activeCalc, calcInputs);
   const calcScoreIsUnbounded = activeCalc?.id === 'fib4' || activeCalc?.id === 'homa-ir' || activeCalc?.id === 'cpeptide-glucose';
   const calcScoreSumCalcIds = ['ipss', 'cat', 'nyha', 'ccs', 'mmrc'];
   const calcScoreFormulaMaxScores: Record<string, number> = { fib4: 10, 'homa-ir': 6, 'cpeptide-glucose': 10 };
-  const calcScoreBarIsDraggable = !!activeCalc && (calcScoreSumCalcIds.includes(activeCalc.id) || activeCalc.id in calcScoreFormulaMaxScores) && !!activeCalc.thresholds && activeCalc.thresholds.length > 0;
+  const calcScoreBarIsDraggable = !!activeCalc && calcScoreSumCalcIds.includes(activeCalc.id) && !!activeCalc.thresholds && activeCalc.thresholds.length > 0;
   const calcScorePercent = calcResult && calcResult.maxScore
     ? Math.min(100, Math.max(0, (calcResult.score / calcResult.maxScore) * 100))
     : 0;
@@ -1400,7 +1411,15 @@ export default function ToolHub(
     const calc = sortedCalcs.find(c => c.id === id);
     setCalcInputs(calc ? defaultCalcInputs(calc) : {});
   };
-  const handleInputChange = (fid: string, v: string | number) => { setManualCalcScore(null); setCalcInputs(p => ({ ...p, [fid]: v })); };
+  const handleInputChange = (fid: string, v: string | number) => { setManualCalcScore(null); setCalcInputs(p => {
+      const next = { ...p, [fid]: v };
+      // En pasient er i bare én av aldersgruppene i CHA₂DS₂-VA.
+      if (activeCalcId === "chadsvasc" && v === "Ja") {
+        if (fid === "age75") next.age65 = "Nei";
+        if (fid === "age65") next.age75 = "Nei";
+      }
+      return next;
+    }); };
   const handleCopy = async (t: string) => { try { await navigator.clipboard.writeText(t); setCopyState("Kopiert!"); setTimeout(() => setCopyState(""), 2000); } catch { setCopyState("Feilet"); } };
   const handlePrint = (url: string) => { const w = window.open(url, "_blank"); if (w) w.onload = () => { w.focus(); w.print(); }; };
   const handleCopyHelsenorgeMessage = () => {
@@ -1725,9 +1744,14 @@ export default function ToolHub(
             <span>Søk</span>
           </button>
           <div className="tabbar" role="tablist">
-            {tabOrder.map((tabKey) => (
+            {(moreShown ? [...mainTabs, ...moreTabs] : mainTabs).map((tabKey) => (
               <button key={tabKey} type="button" className={`tab ${activeTab === tabKey ? "active" : ""}`} onClick={() => { setFocusedItemId(null); handleTabChange(tabKey); }} role="tab" aria-selected={activeTab === tabKey}>{tabs[tabKey]}</button>
             ))}
+            {!moreTabs.includes(activeTab) && (
+              <button type="button" className="tab tab-more" aria-expanded={moreShown} onClick={() => setMoreOpen((o) => !o)}>
+                {moreShown ? "Færre" : "Mer"}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -3069,8 +3093,7 @@ export default function ToolHub(
                             {f.options?.map(option => {
                               const currentValue = calcInputs[f.id] || "Nei";
                               const isActive = currentValue === option;
-                              const isYes = option === "Ja";
-                              const activeColor = isYes ? '#4caf50' : '#ef5350';
+                              const activeColor = option === "Ja" ? 'var(--primary)' : 'var(--muted)';
                               return (
                                 <button
                                   key={option}
@@ -3254,7 +3277,7 @@ export default function ToolHub(
                       </div>
                     )}
 
-                    <p style={{ fontSize: 20, fontWeight: 700 }}>{calcResult ? calcResult.value : "–"} <span style={{ fontWeight: 400, fontSize: 16 }}>({calcResult ? calcResult.label : "Fyll ut feltene over"})</span></p>
+                    <p style={{ fontSize: 20, fontWeight: 700 }}>{calcResult ? calcResult.value : "–"} <span style={{ fontWeight: 400, fontSize: 16 }}>({calcResult ? calcResult.label : calcError ?? "Fyll ut feltene over"})</span></p>
 
                     <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
                       {activeCalc.id === 'bmi' ? (

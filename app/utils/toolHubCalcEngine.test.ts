@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateToolHubCalcResult, resolveOption } from "./toolHubCalcEngine";
+import { calcInputError, calculateToolHubCalcResult, resolveOption } from "./toolHubCalcEngine";
 import { calculatorRegistry } from "./toolRegistry";
 
 const calc = (id: string) => calculatorRegistry.find((c) => c.id === id)!;
@@ -40,5 +40,22 @@ describe("calculateToolHubCalcResult", () => {
   it("uses a typed age for PSA", () => {
     const r = calculateToolHubCalcResult(calc("psa-age-adjusted"), { age: "66", "psa-value": "5", "five-alpha-reductase": "Nei" });
     expect(r?.label).toContain("<4.5");
+  });
+});
+
+describe("ugyldige tall og høyeste skår", () => {
+  const ok = { age: "60", ast: "40", alt: "40", platelets: "200" };
+  it("regner FIB-4 riktig og avviser umulige verdier", () => {
+    expect(calculateToolHubCalcResult(calc("fib4"), ok)?.value).toBe("1.90");
+    expect(calculateToolHubCalcResult(calc("fib4"), { ...ok, age: "-60" })).toBeNull();
+    expect(calculateToolHubCalcResult(calc("fib4"), { ...ok, platelets: "-200" })).toBeNull();
+    expect(calcInputError(calc("fib4"), { ...ok, age: "-60" })).toContain("mellom 18 og 110");
+    expect(calcInputError(calc("fib4"), { age: "" })).toBeNull();
+  });
+  it("har 8 som høyeste CHA₂DS₂-VA", () => {
+    const alle = Object.fromEntries(calc("chadsvasc").fields.map((f) => [f.id, "Ja"]));
+    const r = calculateToolHubCalcResult(calc("chadsvasc"), alle);
+    expect(r?.score).toBe(8);
+    expect(r?.maxScore).toBe(8);
   });
 });

@@ -33,7 +33,9 @@ import {
   formatNorwegianDate,
   isDateFieldName,
   isSignerFieldName,
+  isTrustedPdfHost,
   pdfFetchUrl,
+  pdfSourceHost,
   pdfWorkerSrc,
   standaloneLabel,
   uploadDownloadName,
@@ -972,16 +974,22 @@ export default function PdfUtfyller({
     if (v) v.currentScale = Math.min(4, Math.max(0.4, v.currentScale * factor));
   };
 
+  const sourceHost = !file && typeof window !== "undefined" ? pdfSourceHost(url, window.location.origin) : null;
+  const unknownSource = !!sourceHost && !isTrustedPdfHost(sourceHost);
+  const shownTitle = unknownSource ? `Skjema fra ${sourceHost}` : title || "Skjema";
+
   return (
     <div className="pu" ref={rootRef} style={{ height: `calc(100dvh - ${top}px)` }}>
       <style dangerouslySetInnerHTML={{ __html: CSS + SIGPAD_CSS + STAMP_CSS + SIGUP_CSS }} />
       <div className="pu-bar">
         <div className="pu-title">
-          <strong>{file ? file.name : title || "Skjema"}</strong>
+          <strong>{file ? file.name : shownTitle}</strong>
           <span>
             {file
               ? "Åpnet fra din maskin. Filen blir i nettleseren, sendes ikke noe sted og lagres ikke."
               : "Fylles ut her i nettleseren. Ingenting lagres. Skriv ut eller last ned før du lukker."}
+            {sourceHost && ` Skjemaet er hentet fra ${sourceHost}.`}
+            {unknownSource && <b> Vi kjenner ikke denne kilden. Bruk bare skjemaet hvis du stoler på den.</b>}
           </span>
         </div>
         <div className="pu-tools" role="toolbar" aria-label="Verktøy">

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { cleanContentRows } from "./contentCleanup";
 
 /**
  * Public, anon-key read of published content for one section. Uses the
@@ -44,7 +45,7 @@ export async function getSectionContent(section: string): Promise<ContentItemRow
 
   if (error || !data) return [];
 
-  return (data as unknown as RawRow[])
+  return cleanContentRows((data as unknown as RawRow[])
     .map((row) => ({
       id: row.id,
       type: row.type,
@@ -57,7 +58,7 @@ export async function getSectionContent(section: string): Promise<ContentItemRow
       category_name: row.content_categories?.name ?? null,
       category_sort_order: row.content_categories?.sort_order ?? 0,
     }))
-    .sort((a, b) => a.category_sort_order - b.category_sort_order || a.sort_order - b.sort_order);
+    .sort((a, b) => a.category_sort_order - b.category_sort_order || a.sort_order - b.sort_order));
 }
 
 export interface ContentCategoryGroup {

@@ -67,12 +67,33 @@ export interface ToolHubCalcResult {
   ipssTier?: "mild" | "moderate" | "severe";
 }
 
+/** Kalkulatorer som regner med tall: feltene må være over null, og alder innenfor 18–110 år. */
+const NUMERIC_CALCS = new Set(["fib4", "homa-ir", "cpeptide-glucose", "psa-age-adjusted"]);
+
+/** Feilmelding for et tall som ikke kan stemme, ellers null. Tomme felt gir ingen feil. */
+export function calcInputError(calc: Calculator | null | undefined, inputs: Record<string, string | number>): string | null {
+  if (!calc || !NUMERIC_CALCS.has(calc.id)) return null;
+  for (const field of calc.fields) {
+    if (field.type !== "number") continue;
+    const raw = inputs[field.id];
+    if (raw === undefined || raw === null || raw === "") continue;
+    const n = Number(raw);
+    if (field.id === "age") {
+      if (!(n >= (field.min ?? 0) && n <= (field.max ?? 120))) return `${field.label.replace(/\s*\(.*\)$/, "")} må være mellom ${field.min} og ${field.max}.`;
+    } else if (!(n > 0) || !Number.isFinite(n)) {
+      return `${field.label.replace(/\s*\(.*\)$/, "")} må være over 0.`;
+    }
+  }
+  return null;
+}
+
 export function calculateToolHubCalcResult(
   activeCalc: Calculator | null | undefined,
   calcInputs: Record<string, string | number>,
   manualScore?: number | null
 ): ToolHubCalcResult | null {
   if (!activeCalc) return null;
+  if (manualScore == null && calcInputError(activeCalc, calcInputs)) return null;
 
   if (activeCalc.id === "bmi") {
     const h = Number(calcInputs["height"]) / 100;
@@ -559,6 +580,8 @@ export function calculateToolHubCalcResult(
         maxScore += maxOption;
       }
     }
+    // CHA₂DS₂-VA: bare én av de to aldersgruppene kan gi poeng, så høyeste skår er 8.
+    if (activeCalc.id === "chadsvasc") maxScore -= 1;
 
     let totalScore = 0;
     let hasAllValues = true;

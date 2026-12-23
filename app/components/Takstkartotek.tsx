@@ -6,10 +6,11 @@ import {
   GROUPS,
   MODE_CODES,
   SETTING_GROUPS,
-  TAKSTER,
+  TAKSTER as ALLE_TAKSTER,
   type Takst,
   type TakstGroup
 } from "@/app/utils/takstkartotek";
+import { gjeldendeTakst, kommendeEndring } from "@/app/utils/takstJusteringer";
 
 type SettingMode = "alle" | "fastlege" | "legevakt" | "nav" | "spk" | "npe" | "vaksine" | "andre-honorarer";
 type TimeMode = "dag" | "kveld" | "alle";
@@ -31,6 +32,9 @@ function groupLabel(g: TakstGroup) {
 function groupTitle(g: TakstGroup) {
   return (g.num ? g.num + " – " : "") + g.name;
 }
+
+/** Beløpene som gjelder i dag, se takstJusteringer.ts. */
+const TAKSTER: Takst[] = ALLE_TAKSTER.map((t) => gjeldendeTakst(t));
 
 const BY_CODE: Record<string, Takst> = {};
 TAKSTER.forEach((t) => {
@@ -217,6 +221,7 @@ export default function Takstkartotek() {
   }, [modalCode]);
 
   const modalTakst = modalCode ? BY_CODE[modalCode] : null;
+  const modalEndring = modalTakst ? kommendeEndring(modalTakst.code) : null;
   const modalGroup = modalTakst ? GROUP_BY_ID[modalTakst.group] : null;
 
   return (
@@ -509,6 +514,11 @@ export default function Takstkartotek() {
                 <div className="val">{modalTakst.rep === null || modalTakst.rep === undefined ? "–" : modalTakst.rep}</div>
               </div>
             </div>
+            {modalEndring && (
+              <p className="modal-endring">
+                Fra {modalEndring.fra.split("-").reverse().map(Number).join(".")}: honorar {kr(modalEndring.h)}, refusjon {kr(modalEndring.r)}, egenandel {kr(modalEndring.e)}.
+              </p>
+            )}
             <div className="modal-tabs">
               <button type="button" className={modalTab === "ugyldig" ? "modal-tab active" : "modal-tab"} onClick={() => setModalTab("ugyldig")}>
                 Ugyldige kombinasjoner
@@ -1084,6 +1094,11 @@ export default function Takstkartotek() {
           font-size: 13.5px;
         }
 
+        .modal-endring {
+          margin: 0 0 14px;
+          font-size: 13px;
+          color: var(--tk-ink-soft);
+        }
         .modal-tabs {
           display: flex;
           gap: 4px;

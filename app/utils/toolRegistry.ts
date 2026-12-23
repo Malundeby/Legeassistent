@@ -127,7 +127,7 @@ const toolAliases: Record<string, ToolAlias> = {
   "eular-pmr-2012": { id: "eular-pmr-2012", type: "score" },
   bmi: { id: "bmi", type: "calc" },
   ccs: { id: "ccs", type: "calc" },
-  "ccs-angina": { id: "ccs-angina", type: "calc" },
+  "ccs-angina": { id: "ccs", type: "calc" },
   nyha: { id: "nyha", type: "calc" },
   chadsvasc: { id: "chadsvasc", type: "calc" },
   "cha2ds2-vasc": { id: "chadsvasc", type: "calc" },

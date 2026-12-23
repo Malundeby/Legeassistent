@@ -20,6 +20,30 @@ export function skjemaHref(url: string, title?: string): string {
   return `/skjema?${params.toString()}`;
 }
 
+/** The other site a form comes from ("lillehammer.kommune.no"), or null for our own files. */
+export function pdfSourceHost(url: string, origin: string): string | null {
+  try {
+    const u = new URL(url.trim(), origin);
+    return u.origin === origin ? null : u.hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hosts whose forms are shown with the title from the link. Anyone can write a link to
+ * /skjema with any title, so for other hosts only the address is shown.
+ */
+const TRUSTED_HOSTS = [
+  "helsedirektoratet.no", "helsenorge.no", "fhi.no", "nav.no", "vegvesen.no", "statsforvalteren.no", "kommune.no",
+  "innlandstrafikk.no", "nktforfh.no", "diakonhjemmetsykehus.no", "sunnaas.no", "legeforeningen.no", "legehandboka.no",
+  "helse-sorost.no", "helse-bergen.no", "oslo-universitetssykehus.no", "sykehuset-innlandet.no"
+];
+
+export function isTrustedPdfHost(host: string): boolean {
+  return TRUSTED_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
 /**
  * Only same-site paths and public https links may be opened in the filler.
  * Returns where the browser should fetch the bytes from, or null if refused.

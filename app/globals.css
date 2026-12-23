@@ -489,6 +489,10 @@ header p {
   background: white;
 }
 
+.tab-more {
+  color: var(--primary-dark);
+}
+
 .tab.active {
   background: var(--primary);
   color: var(--primary-text);
@@ -867,6 +871,8 @@ header p {
   padding: 4px;
   gap: 6px;
   width: fit-content;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .calc-toggle-button {
