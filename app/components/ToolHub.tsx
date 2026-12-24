@@ -1333,8 +1333,9 @@ export default function ToolHub(
     if (calcResult) return calcResult.maxScore;
     if (!activeCalc) return 0;
     if (activeCalc.id in calcScoreFormulaMaxScores) return calcScoreFormulaMaxScores[activeCalc.id];
+    // CHA₂DS₂-VA: bare én av de to aldersgruppene kan gi poeng.
     return activeCalc.fields.reduce((sum, field) => {
-      if (field.type !== "select" || !field.options) return sum;
+      if (field.type !== "select" || !field.options || (activeCalc.id === "chadsvasc" && field.id === "age65")) return sum;
       const maxOption = field.options.reduce((max, opt, idx) => Math.max(max, getFieldOptionScore(field, opt, idx)), 0);
       return sum + maxOption;
     }, 0);
@@ -3175,7 +3176,7 @@ export default function ToolHub(
                     }}>
                       <span>0</span>
                       <span style={{ fontWeight: 600, color: 'var(--text)' }}>
-                        {calcResult && calcResult.maxScore ? `${calcScoreDisplay} / ${calcResult.maxScore}` : `0 / ${calcMaxScore}`}
+                        {calcResult && calcResult.maxScore ? `${calcScoreDisplay} / ${calcResult.maxScore}` : `– / ${calcMaxScore}`}
                       </span>
                       <span>{calcResult?.maxScore ?? calcMaxScore}</span>
                     </div>
