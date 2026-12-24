@@ -1713,12 +1713,6 @@ export default function ToolHub(
       return;
     }
 
-    if (calcTab === "tapering") {
-      if (!avgUsageResult || "error" in avgUsageResult) return;
-      handleCopy(`Gjennomsnittlig daglig forbruk: ${avgUsageResult.daily.toFixed(2)} enheter per dag over ${avgUsageResult.daySpan} dager.`);
-      return;
-    }
-
     if (calcTab === "pregnancy") {
       if (!pregnancyReferralText.trim()) return;
       handleCopy(pregnancyReferralText);
@@ -2277,7 +2271,7 @@ export default function ToolHub(
             ) : activeSpecialCalcTab ? (
               <div>
                 <div className="calc-toggle" style={{ marginBottom: 20 }}>
-                  {(["date", "med", "tapering", "pregnancy"] as SpecialCalcTab[]).map((tab) => (
+                  {(["date", "med", "pregnancy"] as SpecialCalcTab[]).map((tab) => (
                     <button
                       key={tab}
                       type="button"
@@ -2595,54 +2589,6 @@ export default function ToolHub(
                               <span className="badge">{copyState || "Klar til kopiering"}</span>
                             </div>
                           </div>
-                        </div>
-                      </div>
-                    </section>
-                  </div>
-                )}
-
-                {calcTab === "tapering" && (
-                  <div className="calc-grid calc-grid-single">
-                    <section className="calc-card">
-                      <div className="calc-card-header">
-                        <h3>Nedtrappingsplan</h3>
-                        <p>Regn ut gjennomsnittforbruk av legemiddel mellom to uttak.</p>
-                      </div>
-                      <div className="calc-form">
-                        <div className="calc-field">
-                          <label>Forrige uttak</label>
-                          <div className="calc-field-stack">
-                            <DatePickerField value={avgPrevDate} onChange={setAvgPrevDate} ariaLabel="Velg dato for forrige uttak" />
-                          </div>
-                        </div>
-                        <div className="calc-field">
-                          <label>Neste uttak</label>
-                          <div className="calc-field-stack">
-                            <DatePickerField value={avgNextDate} onChange={setAvgNextDate} ariaLabel="Velg dato for neste uttak" />
-                          </div>
-                        </div>
-                        <div className="calc-field">
-                          <label>Forrige antall enheter</label>
-                          <input type="text" inputMode="numeric" className="calc-input" value={avgPrevUnits} onChange={(e) => setAvgPrevUnits(e.target.value)} placeholder="f.eks. 100" />
-                        </div>
-                      </div>
-                      <div className="calc-output">
-                        <div className="calc-output-title">Resultat</div>
-                        {avgUsageResult && "error" in avgUsageResult ? (
-                          <div className="calc-error">{avgUsageResult.error}</div>
-                        ) : (
-                          <div className="calc-output-main">
-                            {avgUsageResult ? `Gjennomsnittlig daglig forbruk: ${avgUsageResult.daily.toFixed(2)}` : "Angi verdier for å se resultat."}
-                          </div>
-                        )}
-                        {avgUsageResult && !("error" in avgUsageResult) && (
-                          <div className="calc-output-meta">
-                            <span>Antall dager mellom uttak: {avgUsageResult.daySpan}</span>
-                          </div>
-                        )}
-                        <div className="calc-output-actions">
-                          <button type="button" className="button primary" disabled={!avgUsageResult || "error" in avgUsageResult} onClick={handleCopySpecialCalculatorText}>Kopier resultat</button>
-                          <span className="badge">{copyState || "Klar til kopiering"}</span>
                         </div>
                       </div>
                     </section>
@@ -2987,7 +2933,7 @@ export default function ToolHub(
                   <HomaIrFields calcInputs={calcInputs} onChange={handleInputChange} />
                 ) : activeCalc.id === 'cpeptide-glucose' ? (
                   <CPeptideGlucoseFields calcInputs={calcInputs} onChange={handleInputChange} />
-                ) : activeCalc.fields.map((f, idx) => {
+                ) : activeCalc.fields.filter((f) => !f.showFor || f.showFor.includes(String(calcInputs[activeCalc.fields[0].id] ?? ""))).map((f, idx) => {
                   const isYesNo = f.options?.length === 2 && f.options[0] === "Nei" && f.options[1] === "Ja";
                   const isVerticalSelect = activeCalc.layout === "vertical-select";
                   const isHorizontalLayout = activeCalc.layout === "horizontal";

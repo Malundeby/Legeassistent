@@ -1,4 +1,5 @@
 import type { Calculator } from "@/app/utils/toolRegistry";
+import { doakDosering } from "./doakDosering";
 
 export function getFieldOptionScore(
   field: Calculator["fields"][number],
@@ -67,21 +68,29 @@ export interface ToolHubCalcResult {
   ipssTier?: "mild" | "moderate" | "severe";
 }
 
-/** Kalkulatorer som regner med tall: feltene må være over null, og alder innenfor 18–110 år. */
-const NUMERIC_CALCS = new Set(["fib4", "homa-ir", "cpeptide-glucose", "psa-age-adjusted"]);
+/** Tall skrevet i et felt, med komma eller punktum. Null når det ikke er et tall. */
+function typedNumber(raw: unknown): number | null {
+  const v = String(raw).trim().replace(",", ".");
+  return /^-?\d+(?:\.\d+)?$/.test(v) ? Number(v) : null;
+}
 
-/** Feilmelding for et tall som ikke kan stemme, ellers null. Tomme felt gir ingen feil. */
+const HINTS: Record<string, string> = {
+  "bmi:height": " Skriv høyden i centimeter.",
+  "anemia-assessment:hb": " Er svaret i g/L, del på 10."
+};
+
+/** Feilmelding for et tall utenfor feltets grenser, ellers null. Tomme felt gir ingen feil. */
 export function calcInputError(calc: Calculator | null | undefined, inputs: Record<string, string | number>): string | null {
-  if (!calc || !NUMERIC_CALCS.has(calc.id)) return null;
+  if (!calc) return null;
   for (const field of calc.fields) {
-    if (field.type !== "number") continue;
+    if (field.min === undefined || field.max === undefined) continue;
     const raw = inputs[field.id];
     if (raw === undefined || raw === null || raw === "") continue;
-    const n = Number(raw);
-    if (field.id === "age") {
-      if (!(n >= (field.min ?? 0) && n <= (field.max ?? 120))) return `${field.label.replace(/\s*\(.*\)$/, "")} må være mellom ${field.min} og ${field.max}.`;
-    } else if (!(n > 0) || !Number.isFinite(n)) {
-      return `${field.label.replace(/\s*\(.*\)$/, "")} må være over 0.`;
+    const n = typedNumber(raw);
+    if (n === null || n < field.min || n > field.max) {
+      const name = field.label.replace(/\s*\(.*\)$/, "");
+      const nb = (x: number) => String(x).replace(".", ",");
+      return `${name} må være mellom ${nb(field.min)} og ${nb(field.max)}.${HINTS[`${calc.id}:${field.id}`] ?? ""}`;
     }
   }
   return null;
@@ -96,12 +105,12 @@ export function calculateToolHubCalcResult(
   if (manualScore == null && calcInputError(activeCalc, calcInputs)) return null;
 
   if (activeCalc.id === "bmi") {
-    const h = Number(calcInputs["height"]) / 100;
-    const w = Number(calcInputs["weight"]);
+    const heightCm = typedNumber(calcInputs["height"]) ?? 0;
+    const h = heightCm / 100;
+    const w = typedNumber(calcInputs["weight"]) ?? 0;
     if (!h || !w || h <= 0) return null;
     const bmi = w / (h * h);
     const t = activeCalc.thresholds.find((th) => bmi <= th.max);
-    const heightCm = Number(calcInputs["height"]);
     const detailedText = `BMI: ${bmi.toFixed(1)} (${t?.label ?? "Ukjent"})\nHøyde: ${heightCm} cm\nVekt: ${w} kg`;
     return {
       value: bmi.toFixed(1),
@@ -340,69 +349,30 @@ export function calculateToolHubCalcResult(
   }
 
   if (activeCalc.id === "doak-dosing") {
-    const doakType = String(calcInputs["doak-type"]);
-    const age80 = calcInputs["age"] === "Ja";
-    const weight60 = calcInputs["weight"] === "Ja";
-    const creat133 = calcInputs["creatinine"] === "Ja";
-    const gfr = String(calcInputs["gfr"]);
-
-    if (!doakType || !gfr) return null;
-
-    let dosing = "";
-    let guideText = "";
-
-    if (doakType.includes("Apixaban")) {
-      const reducedCriteria = [age80, weight60, creat133].filter(Boolean).length;
-      if (gfr === "<15") {
-        dosing = "Kontraindisert ved GFR <15";
-      } else if (gfr === "15-30") {
-        dosing = "Reduser dose: 2,5 mg x 2";
-      } else if (reducedCriteria >= 2) {
-        dosing = "Reduser dose: 2,5 mg x 2";
-      } else {
-        dosing = "5 mg x 2";
-      }
-      guideText = "Atrieflimmer:\n• Standard: 5 mg x 2\n• Reduser dose: 2,5 mg x 2 hvis minst 2 av:\n  - Alder ≥80 år\n  - Vekt ≤60 kg\n  - S-kreatinin ≥133 µmol/L\n• Reduser dose: 2,5 mg x 2 ved GFR 15-30\n• Kontraindisert ved GFR <15";
-    } else if (doakType.includes("Rivaroxaban")) {
-      if (gfr === "<15") {
-        dosing = "Kontraindisert ved GFR <15";
-      } else if (gfr === "15-30" || gfr === "30-50") {
-        dosing = "Reduser dose: 15 mg x 1 (til mat)";
-      } else {
-        dosing = "20 mg x 1 (til mat)";
-      }
-      guideText = "Atrieflimmer:\n• Standard: 20 mg x 1 (til mat) ved GFR >50\n• Reduser dose: 15 mg x 1 (til mat) ved GFR 15-49\n• Kontraindisert ved GFR <15";
-    } else if (doakType.includes("Edoxaban")) {
-      if (gfr === "<15") {
-        dosing = "Kontraindisert ved GFR <15";
-      } else if (weight60 || gfr === "15-30" || gfr === "30-50") {
-        dosing = "Reduser dose: 30 mg x 1";
-      } else {
-        dosing = "60 mg x 1";
-      }
-      guideText = "Atrieflimmer:\n• Standard: 60 mg x 1\n• Reduser dose: 30 mg x 1 hvis:\n  - Vekt ≤60 kg, eller\n  - GFR 15-50\n• Kontraindisert ved GFR <15";
-    } else if (doakType.includes("Dabigatran")) {
-      if (gfr === "<15" || gfr === "15-30") {
-        dosing = "Kontraindisert ved GFR <30";
-      } else if (gfr === "30-50" || age80) {
-        dosing = "Reduser dose: 110 mg x 2 (150 mg x 2 kan vurderes hvis lav blødningsrisiko)";
-      } else {
-        dosing = "150 mg x 2";
-      }
-      guideText = "Atrieflimmer:\n• Standard: 150 mg x 2\n• Reduser dose: 110 mg x 2 hvis:\n  - Alder ≥80 år, eller\n  - GFR 30-50, eller\n  - Økt blødningsrisiko\n• Kontraindisert ved GFR <30";
-    }
-
-    const detailedText = `DOAK-dosering\nPreparat: ${doakType}\nGFR: ${gfr} ml/min\n\nAnbefalt dosering:\n${dosing}`;
-
+    const preparat = String(calcInputs["doak-type"] ?? "");
+    const kortnavn = preparat.split(" ")[0].toLowerCase();
+    const svar = doakDosering({
+      preparat,
+      crcl: calcInputs["crcl"],
+      alder80: calcInputs["age"],
+      vekt60: calcInputs["weight"],
+      kreatinin133: calcInputs["creatinine"],
+      verapamil: calcInputs["verapamil"],
+      interaksjon: calcInputs[`int-${kortnavn}`]
+    });
+    if (!svar) return null;
+    const crcl = String(calcInputs["crcl"]).replace(".", ",");
+    const grunnlag = svar.grunner.filter((g) => !g.startsWith("CrCl"));
+    const grunn = grunnlag.length ? ` Grunnlag: ${grunnlag.join(", ")}.` : "";
     return {
-      value: dosing || "Velg alle parametere",
+      value: svar.dose,
       label: "Atrieflimmer",
-      color: "var(--primary)",
-      text: `${doakType} (atrieflimmer): ${dosing}`,
+      color: svar.nivaa === "ikke" ? "#f44336" : svar.nivaa === "redusert" ? "#ff9800" : "var(--primary)",
+      text: `${preparat}, atrieflimmer: ${svar.dose}. CrCl ${crcl} ml/min.${grunn}`,
       score: 0,
       maxScore: 1,
-      detailedText,
-      guideText
+      detailedText: `DOAK-dosering\nPreparat: ${preparat}\nCrCl: ${crcl} ml/min\n\nAnbefalt dosering:\n${svar.dose}`,
+      guideText: `${svar.dose}${grunn ? `\n${grunn.trim()}` : ""}\n\n${svar.merknader.map((m) => `• ${m}`).join("\n")}\n\nKilde: preparatomtalen (EMA). Gjelder bare atrieflimmer hos voksne.`
     };
   }
 
@@ -470,7 +440,7 @@ export function calculateToolHubCalcResult(
   }
 
   if (activeCalc.id === "anemia-assessment") {
-    const gender = String(calcInputs["gender"]);
+    const gender = calcInputs["gender"];
     const hb = Number(calcInputs["hb"]);
     const mcv = Number(calcInputs["mcv"]);
     const ferritin = Number(calcInputs["ferritin"]);
@@ -478,7 +448,7 @@ export function calculateToolHubCalcResult(
     const b12 = Number(calcInputs["b12"]);
     const folate = Number(calcInputs["folate"]);
 
-    if (!gender || !hb || !mcv) return null;
+    if ((gender !== "Mann" && gender !== "Kvinne") || !hb || !mcv) return null;
 
     const hbThreshold = gender === "Mann" ? 13.4 : 11.7;
     const hasAnemia = hb < hbThreshold;
@@ -487,9 +457,17 @@ export function calculateToolHubCalcResult(
     const recommendations: string[] = [];
     let color = "#4caf50";
 
+    // Lav ferritin tyder på jernmangel uansett MCV, og også før Hb har falt.
+    const lowFerritin = ferritin > 0 && ferritin < 30;
+    const ironAdvice = [
+      `✓ Ferritin ${ferritin} µg/L tyder på jernmangel`,
+      "Anbefalt: Utred årsak til jernmangel (GI-blødning, malabsorpsjon, menstruasjon)"
+    ];
+
     if (!hasAnemia) {
-      anemiaType = "Ingen anemi";
-      color = "#4caf50";
+      anemiaType = lowFerritin ? "Ingen anemi, men lav ferritin" : "Ingen anemi";
+      color = lowFerritin ? "#ff9800" : "#4caf50";
+      if (lowFerritin) recommendations.push(...ironAdvice);
     } else {
       color = "#ff9800";
 
@@ -498,9 +476,8 @@ export function calculateToolHubCalcResult(
         recommendations.push("Differensialdiagnoser: jernmangel, thalassemi, kronisk sykdom, sideroblastisk anemi");
 
         if (ferritin) {
-          if (ferritin < 30) {
-            recommendations.push(`✓ Ferritin ${ferritin} µg/L tyder på jernmangel`);
-            recommendations.push("Anbefalt: Utred årsak til jernmangel (GI-blødning, malabsorpsjon, menstruasjon)");
+          if (lowFerritin) {
+            recommendations.push(...ironAdvice);
           } else if (ferritin > 100 && crp && crp > 5) {
             recommendations.push(`Ferritin ${ferritin} µg/L med CRP ${crp} - kan være anemi ved kronisk sykdom`);
           } else {
@@ -511,6 +488,7 @@ export function calculateToolHubCalcResult(
         }
       } else if (mcv >= 80 && mcv <= 100) {
         anemiaType = "Normocytær anemi";
+        if (lowFerritin) recommendations.push(...ironAdvice);
         recommendations.push("Differensialdiagnoser: akutt blødning, kronisk sykdom, nyresvikt, hemolytisk anemi, benmargssykdom");
         recommendations.push("Anbefalt: Retikulocytter, nyrefunksjon, hemolyseprøver (LDH, bilirubin, haptoglobin)");
 
@@ -519,6 +497,7 @@ export function calculateToolHubCalcResult(
         }
       } else {
         anemiaType = "Makrocytær anemi";
+        if (lowFerritin) recommendations.push(...ironAdvice, "Lav ferritin med høy MCV kan være blandet mangel");
         recommendations.push("Differensialdiagnoser: B12-mangel, folatmangel, alkohol, hypothyreose, leversykdom, medikamenter");
 
         if (b12 && b12 < 150) {
@@ -560,9 +539,9 @@ export function calculateToolHubCalcResult(
 
     return {
       value: anemiaType,
-      label: hasAnemia ? `Hb ${hb.toFixed(1)} - ${anemiaType}` : "Ingen anemi",
+      label: `Hb ${hb.toFixed(1)} g/dL${lowFerritin ? `, ferritin ${ferritin} µg/L: jernmangel sannsynlig` : ""}`,
       color,
-      text: `Hb ${hb.toFixed(1)} g/dL, MCV ${mcv.toFixed(1)} fL - ${anemiaType}`,
+      text: `Hb ${hb.toFixed(1)} g/dL, MCV ${mcv.toFixed(1)} fL${lowFerritin ? `, ferritin ${ferritin} µg/L` : ""} - ${anemiaType}${lowFerritin ? ". Tyder på jernmangel" : ""}`,
       score: hb,
       maxScore: 18,
       detailedText,

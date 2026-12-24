@@ -80,7 +80,9 @@
           "208",
           "209",
           "210"
-        ]
+        ],
+        "min": 100,
+        "max": 230
       },
       {
         "id": "weight",
@@ -228,7 +230,9 @@
           "178",
           "179",
           "180"
-        ]
+        ],
+        "min": 20,
+        "max": 350
       }
     ],
     "thresholds": [
@@ -1030,24 +1034,24 @@
         "id": "ast",
         "label": "ASAT (U/L)",
         "type": "number",
-        "min": 0,
-        "max": 2000,
+        "min": 1,
+        "max": 20000,
         "step": 1
       },
       {
         "id": "alt",
         "label": "ALAT (U/L)",
         "type": "number",
-        "min": 0,
-        "max": 2000,
+        "min": 1,
+        "max": 20000,
         "step": 1
       },
       {
         "id": "platelets",
         "label": "Trombocytter (10⁹/L)",
         "type": "number",
-        "min": 0,
-        "max": 1000,
+        "min": 1,
+        "max": 3000,
         "step": 1
       }
     ],
@@ -1458,16 +1462,16 @@
         "id": "glucose",
         "label": "Fastende glukose (mmol/L)",
         "type": "number",
-        "min": 0,
-        "max": 30,
+        "min": 1,
+        "max": 60,
         "step": 0.1
       },
       {
         "id": "insulin",
         "label": "Fastende insulin",
         "type": "number",
-        "min": 0,
-        "max": 2000,
+        "min": 1,
+        "max": 5000,
         "step": 0.1
       }
     ],
@@ -1515,16 +1519,16 @@
         "id": "cpeptide",
         "label": "C-peptid (pmol/L)",
         "type": "number",
-        "min": 0,
-        "max": 5000,
+        "min": 1,
+        "max": 20000,
         "step": 1
       },
       {
         "id": "glucose",
         "label": "Glukose (mmol/L)",
         "type": "number",
-        "min": 0,
-        "max": 30,
+        "min": 1,
+        "max": 60,
         "step": 0.1
       }
     ],
@@ -1566,12 +1570,24 @@
         ]
       },
       {
+        "id": "crcl",
+        "label": "Kreatininclearance, CrCl (ml/min, Cockcroft-Gault)",
+        "type": "number",
+        "min": 1,
+        "max": 250,
+        "step": 1
+      },
+      {
         "id": "age",
         "label": "Alder ≥80 år",
         "type": "select",
         "options": [
           "Nei",
           "Ja"
+        ],
+        "showFor": [
+          "Apixaban (Eliquis)",
+          "Dabigatran (Pradaxa)"
         ]
       },
       {
@@ -1581,6 +1597,10 @@
         "options": [
           "Nei",
           "Ja"
+        ],
+        "showFor": [
+          "Apixaban (Eliquis)",
+          "Edoxaban (Lixiana)"
         ]
       },
       {
@@ -1590,17 +1610,69 @@
         "options": [
           "Nei",
           "Ja"
+        ],
+        "showFor": [
+          "Apixaban (Eliquis)"
         ]
       },
       {
-        "id": "gfr",
-        "label": "GFR (eGFR) ml/min",
+        "id": "verapamil",
+        "label": "Bruker verapamil",
         "type": "select",
         "options": [
-          ">50",
-          "30-50",
-          "15-30",
-          "<15"
+          "Nei",
+          "Ja"
+        ],
+        "showFor": [
+          "Dabigatran (Pradaxa)"
+        ]
+      },
+      {
+        "id": "int-dabigatran",
+        "label": "Bruker ketokonazol (systemisk), itrakonazol, ciklosporin, dronedaron eller glekaprevir/pibrentasvir",
+        "type": "select",
+        "options": [
+          "Nei",
+          "Ja"
+        ],
+        "showFor": [
+          "Dabigatran (Pradaxa)"
+        ]
+      },
+      {
+        "id": "int-edoxaban",
+        "label": "Bruker ciklosporin, dronedaron, erytromycin eller ketokonazol",
+        "type": "select",
+        "options": [
+          "Nei",
+          "Ja"
+        ],
+        "showFor": [
+          "Edoxaban (Lixiana)"
+        ]
+      },
+      {
+        "id": "int-apixaban",
+        "label": "Bruker ketokonazol, itrakonazol, vorikonazol eller posakonazol (systemisk), eller hiv-proteasehemmer",
+        "type": "select",
+        "options": [
+          "Nei",
+          "Ja"
+        ],
+        "showFor": [
+          "Apixaban (Eliquis)"
+        ]
+      },
+      {
+        "id": "int-rivaroxaban",
+        "label": "Bruker ketokonazol, itrakonazol, vorikonazol eller posakonazol (systemisk), hiv-proteasehemmer eller dronedaron",
+        "type": "select",
+        "options": [
+          "Nei",
+          "Ja"
+        ],
+        "showFor": [
+          "Rivaroxaban (Xarelto)"
         ]
       }
     ],
@@ -1611,8 +1683,8 @@
         "color": "#0891b2"
       }
     ],
-    "indication": "DOAK-dosering brukes for å finne korrekt dosering av direktevirkende orale antikoagulantia hos pasienter med atrieflimmer eller venøs tromboembolisme som har indikasjon for antikoagulasjon. Verktøyet tar hensyn til faktorer som nyrefunksjon, vekt, alder og samtidige legemidler for å redusere risiko for over- eller underdosering.",
-    "aboutTest": "Doseanbefalingene bygger på produsentenes godkjente preparatomtaler og kliniske retningslinjer (blant annet fra ESC/EHRA) for de ulike DOAK-preparatene. Nyrefunksjon bør reevalueres jevnlig, særlig hos eldre eller pasienter med varierende nyrefunksjon, da dette kan endre riktig dosevalg over tid. Dosering må alltid individualiseres, og verktøyet erstatter ikke en helhetlig klinisk vurdering av blødnings- og trommboserisiko.",
+    "indication": "Brukes for å finne dosering av DOAK hos voksne med ikke-valvulær atrieflimmer som har indikasjon for antikoagulasjon. Gjelder ikke behandling eller forebygging av venøs tromboembolisme, der dosene er andre. Verktøyet tar hensyn til nyrefunksjon, vekt, alder og de legemidlene som er nevnt i skjemaet, ikke alle interaksjoner.",
+    "aboutTest": "Doseanbefalingene bygger på de godkjente preparatomtalene (EMA) for de fire preparatene. Nyrefunksjonen er kreatininclearance etter Cockcroft-Gault, som preparatomtalene bruker, ikke eGFR. Nyrefunksjon bør reevalueres jevnlig, særlig hos eldre eller pasienter med varierende nyrefunksjon, da dette kan endre riktig dosevalg over tid. Dosering må alltid individualiseres, og verktøyet erstatter ikke en helhetlig klinisk vurdering av blødnings- og tromboserisiko.",
     "nextStepPlaceholder": "Fyll ut skjemaet over for å få en preparatspesifikk doseringsanbefaling."
   },
   {
@@ -1793,8 +1865,8 @@
         "id": "psa-value",
         "label": "Aktuell PSA-verdi (µg/L)",
         "type": "number",
-        "min": 0,
-        "max": 100,
+        "min": 0.01,
+        "max": 20000,
         "step": 0.1
       },
       {
@@ -1834,16 +1906,16 @@
         "id": "hb",
         "label": "Hb (hemoglobin) g/dL",
         "type": "number",
-        "min": 4,
-        "max": 20,
+        "min": 2,
+        "max": 25,
         "step": 0.1
       },
       {
         "id": "mcv",
         "label": "MCV (middel korpuskulært volum) fL",
         "type": "number",
-        "min": 50,
-        "max": 120,
+        "min": 40,
+        "max": 160,
         "step": 0.1
       },
       {
@@ -1851,7 +1923,7 @@
         "label": "Ferritin µg/L (valgfritt)",
         "type": "number",
         "min": 1,
-        "max": 500,
+        "max": 100000,
         "step": 1
       },
       {
@@ -1859,23 +1931,23 @@
         "label": "CRP mg/L (valgfritt)",
         "type": "number",
         "min": 0,
-        "max": 500,
+        "max": 1000,
         "step": 1
       },
       {
         "id": "b12",
         "label": "B12 pmol/L (valgfritt)",
         "type": "number",
-        "min": 50,
-        "max": 2000,
+        "min": 10,
+        "max": 10000,
         "step": 1
       },
       {
         "id": "folate",
         "label": "Folat nmol/L (valgfritt)",
         "type": "number",
-        "min": 2,
-        "max": 100,
+        "min": 0.5,
+        "max": 500,
         "step": 0.1
       }
     ],

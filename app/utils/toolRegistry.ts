@@ -71,6 +71,8 @@ export interface CalcField {
   options?: string[];
   scores?: number[];
   part?: string;
+  /** Vis feltet bare når skjemaets første felt har en av disse verdiene. */
+  showFor?: string[];
 }
 
 export interface CalcThreshold {
@@ -158,7 +160,6 @@ const toolAliases: Record<string, ToolAlias> = {
   cage: { id: "cage", type: "score" },
   "date-calculator": { id: "date-calculator", type: "calc" },
   "medication-calculator": { id: "medication-calculator", type: "calc" },
-  "tapering-plan": { id: "tapering-plan", type: "calc" },
   "pregnancy-calculator": { id: "pregnancy-calculator", type: "calc" }
 };
 

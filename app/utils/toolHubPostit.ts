@@ -83,7 +83,6 @@ const toolPostitMap: Record<string, { boxId: string; label?: string; subcategory
 const specialCalculatorItems: PostitItem[] = [
   { id: "date-calculator", label: "Datokalkulator", itemType: "calc" },
   { id: "medication-calculator", label: "Legemiddelberegner", itemType: "calc" },
-  { id: "tapering-plan", label: "Nedtrappingsplan", itemType: "calc" },
   { id: "pregnancy-calculator", label: "Svangerskap", itemType: "calc" }
 ];
 

@@ -6,17 +6,17 @@ import {
 } from "./specialCalculators";
 
 describe("special calculator mappings", () => {
-  it("maps the four special calculator IDs to tabs", () => {
+  it("maps the three special calculator IDs to tabs", () => {
     expect(specialCalcIdToTab["date-calculator"]).toBe("date");
     expect(specialCalcIdToTab["medication-calculator"]).toBe("med");
-    expect(specialCalcIdToTab["tapering-plan"]).toBe("tapering");
+    // Regnet bare ut snittforbruk. Tas inn igjen når det finnes en ekte nedtrappingsplan.
+    expect(specialCalcIdToTab["tapering-plan"]).toBeUndefined();
     expect(specialCalcIdToTab["pregnancy-calculator"]).toBe("pregnancy");
   });
 
   it("exposes Norwegian titles for every special tab", () => {
     expect(specialCalcTabTitle.date).toBe("Datokalkulator");
     expect(specialCalcTabTitle.med).toBe("Legemiddelberegner");
-    expect(specialCalcTabTitle.tapering).toBe("Nedtrappingsplan");
     expect(specialCalcTabTitle.pregnancy).toBe("Svangerskapsmodulen");
   });
 

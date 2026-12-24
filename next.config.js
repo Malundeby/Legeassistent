@@ -67,6 +67,10 @@ const bilderHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  async redirects() {
+    // Nedtrappingsplan regnet bare ut snittforbruk, som ligger i Legemiddelberegner.
+    return [{ source: "/tapering-plan", destination: "/medication-calculator", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
