@@ -1,5 +1,5 @@
 import type { Calculator } from "@/app/utils/toolRegistry";
-import { doakDosering } from "./doakDosering";
+import { cockcroftGault, doakDosering } from "./doakDosering";
 
 export function getFieldOptionScore(
   field: Calculator["fields"][number],
@@ -95,6 +95,18 @@ export function calcInputError(calc: Calculator | null | undefined, inputs: Reco
   }
   return null;
 }
+
+/** Ubesvarte felt som vises og må fylles ut. */
+export function missingFields(calc: Calculator, inputs: Record<string, string | number>): Calculator["fields"] {
+  return visibleFields(calc, inputs).filter((f) => !f.label.includes("(valgfritt)") && (inputs[f.id] === undefined || inputs[f.id] === ""));
+}
+
+/** Feltene som gjelder for valget i skjemaets første felt. */
+export function visibleFields(calc: Calculator, inputs: Record<string, string | number>): Calculator["fields"] {
+  return calc.fields.filter((f) => !f.showFor || f.showFor.includes(String(inputs[calc.fields[0].id] ?? "")));
+}
+
+export const isYesNoField = (f: Calculator["fields"][number]) => f.options?.length === 2 && f.options[0] === "Nei" && f.options[1] === "Ja";
 
 export function calculateToolHubCalcResult(
   activeCalc: Calculator | null | undefined,
@@ -351,24 +363,29 @@ export function calculateToolHubCalcResult(
   if (activeCalc.id === "doak-dosing") {
     const preparat = String(calcInputs["doak-type"] ?? "");
     const kortnavn = preparat.split(" ")[0].toLowerCase();
+    const [alder, vekt, kreatinin] = ["age", "weight", "creatinine"].map((id) => typedNumber(calcInputs[id]));
+    const kjonn = calcInputs["sex"];
+    if (alder === null || vekt === null || kreatinin === null || (kjonn !== "Mann" && kjonn !== "Kvinne")) return null;
+    const crclTall = cockcroftGault(alder, vekt, kjonn, kreatinin);
+    const jaNei = (v: boolean) => (v ? "Ja" : "Nei");
     const svar = doakDosering({
       preparat,
-      crcl: calcInputs["crcl"],
-      alder80: calcInputs["age"],
-      vekt60: calcInputs["weight"],
-      kreatinin133: calcInputs["creatinine"],
+      crcl: crclTall,
+      alder80: jaNei(alder >= 80),
+      vekt60: jaNei(vekt <= 60),
+      kreatinin133: jaNei(kreatinin >= 133),
       verapamil: calcInputs["verapamil"],
       interaksjon: calcInputs[`int-${kortnavn}`]
     });
     if (!svar) return null;
-    const crcl = String(calcInputs["crcl"]).replace(".", ",");
+    const crcl = String(crclTall).replace(".", ",");
     const grunnlag = svar.grunner.filter((g) => !g.startsWith("CrCl"));
     const grunn = grunnlag.length ? ` Grunnlag: ${grunnlag.join(", ")}.` : "";
     return {
       value: svar.dose,
-      label: "Atrieflimmer",
+      label: `CrCl ${crcl} ml/min, atrieflimmer`,
       color: svar.nivaa === "ikke" ? "#f44336" : svar.nivaa === "redusert" ? "#ff9800" : "var(--primary)",
-      text: `${preparat}, atrieflimmer: ${svar.dose}. CrCl ${crcl} ml/min.${grunn}`,
+      text: `${preparat}, atrieflimmer: ${svar.dose}. CrCl ${crcl} ml/min (Cockcroft-Gault).${grunn}`,
       score: 0,
       maxScore: 1,
       detailedText: `DOAK-dosering\nPreparat: ${preparat}\nCrCl: ${crcl} ml/min\n\nAnbefalt dosering:\n${svar.dose}`,
@@ -382,7 +399,8 @@ export function calculateToolHubCalcResult(
     const psaValue = Number(calcInputs["psa-value"]);
     const using5ARI = calcInputs["five-alpha-reductase"] === "Ja";
 
-    if (!ageGroup || !psaValue) return null;
+    // Medisinen halverer PSA, så spørsmålet må være besvart før verdien tolkes.
+    if (!ageGroup || !psaValue || !["Ja", "Nei"].includes(String(calcInputs["five-alpha-reductase"]))) return null;
 
     const adjustedPSA = using5ARI ? psaValue * 2 : psaValue;
 

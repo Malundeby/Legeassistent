@@ -18,6 +18,12 @@ export interface DoakInput {
   interaksjon?: unknown;
 }
 
+/** Kreatininclearance i ml/min etter Cockcroft-Gault, med S-kreatinin i µmol/L. Én desimal. */
+export function cockcroftGault(alder: number, vekt: number, kjonn: "Mann" | "Kvinne", kreatinin: number): number {
+  const crcl = (1.23 * (140 - alder) * vekt * (kjonn === "Kvinne" ? 0.85 : 1)) / kreatinin;
+  return Math.round(crcl * 10) / 10;
+}
+
 export type DoakNivaa = "standard" | "redusert" | "ikke";
 
 export interface DoakSvar {
@@ -27,7 +33,7 @@ export interface DoakSvar {
   merknader: string[];
 }
 
-const GRENSE = "Kreatininclearance (CrCl) beregnes med Cockcroft-Gault. eGFR fra laboratoriet kan gi en annen dose.";
+const GRENSE = "Kreatininclearance (CrCl) er beregnet med Cockcroft-Gault og oppgitt vekt. eGFR fra laboratoriet kan gi en annen dose. Beregningen er usikker ved ustabil nyrefunksjon og svært høy eller lav kroppsvekt.";
 const INDUKTOR = "Sterke induktorer (f.eks. rifampicin, karbamazepin, fenytoin, johannesurt) kan gi for lav effekt. Kontroller alltid interaksjoner.";
 
 function jaNei(v: unknown): boolean | null {
@@ -37,7 +43,7 @@ function jaNei(v: unknown): boolean | null {
 export function doakDosering(input: DoakInput): DoakSvar | null {
   const preparat = String(input.preparat ?? "");
   const crcl = input.crcl === "" || input.crcl == null ? NaN : Number(String(input.crcl).replace(",", "."));
-  if (!Number.isFinite(crcl) || crcl <= 0 || crcl > 250) return null;
+  if (!Number.isFinite(crcl) || crcl <= 0 || crcl > 2000) return null;
 
   const interaksjon = jaNei(input.interaksjon);
   if (interaksjon === null) return null;

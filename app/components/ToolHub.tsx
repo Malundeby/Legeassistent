@@ -55,8 +55,8 @@ import {
   specialCalcTabTitle,
   type SpecialCalcTab
 } from "@/app/utils/specialCalculators";
-import { calcInputError, calculateToolHubCalcResult, getFieldOptionScore } from "@/app/utils/toolHubCalcEngine";
-import { getScoreToolTier } from "@/app/utils/toolHubScoreEngine";
+import { calcInputError, isYesNoField, missingFields, visibleFields, calculateToolHubCalcResult, getFieldOptionScore } from "@/app/utils/toolHubCalcEngine";
+import { getScoreToolTier, unansweredCount } from "@/app/utils/toolHubScoreEngine";
 import { defaultLinkBoxes } from "@/app/utils/toolHubLinks";
 import { getSectionContent, groupByCategory } from "@/app/utils/contentItems";
 import { duplicateTools } from "@/app/utils/contentCleanup";
@@ -684,16 +684,11 @@ function CgrInterpretationTables({
 }
 
 /**
- * Starting answers for a calculator: Ja/Nei questions start at Nei (shown that way too),
- * and the unit choices of HOMA-IR and C-peptid. Scales are left unanswered.
+ * Starting answers for a calculator: only the unit choices of HOMA-IR and C-peptid.
+ * Ja/Nei questions start unanswered, so no score is shown for a form nobody has filled in.
  */
 function defaultCalcInputs(calc: Calculator): Record<string, string | number> {
   const inputs: Record<string, string | number> = {};
-  calc.fields.forEach((field) => {
-    if (field.type === "select" && field.options?.length === 2 && field.options[0] === "Nei" && field.options[1] === "Ja") {
-      inputs[field.id] = "Nei";
-    }
-  });
   if (calc.id === "homa-ir") inputs["insulinUnit"] = "pmol";
   if (calc.id === "cpeptide-glucose") inputs["state"] = "Fastende";
   return inputs;
@@ -1303,10 +1298,14 @@ export default function ToolHub(
         thresholdLabel = "Alle obligate kriterier er ikke møtt. Vær skeptisk til diagnosen.";
       }
     }
-    return { totalScore, maxScore, thresholdLabel, thresholdColor, partScores, mandatoryUnmet };
+    const missing = manualScore == null ? unansweredCount(activeTool.id, activeTool.questions, answers) : 0;
+    if (missing > 0) {
+      return { totalScore, maxScore, thresholdLabel: `${missing} spørsmål gjenstår`, thresholdColor: "var(--faint)", partScores, mandatoryUnmet: false, missing };
+    }
+    return { totalScore, maxScore, thresholdLabel, thresholdColor, partScores, mandatoryUnmet, missing };
   }, [activeTool, answers, manualScore]);
 
-  const activeScoreTier = activeTool && scoreSummary
+  const activeScoreTier = activeTool && scoreSummary && scoreSummary.missing === 0
     ? (scoreSummary.mandatoryUnmet ? "pmr-unlikely" : getScoreToolTier(activeTool.id, scoreSummary.totalScore, scoreSummary.partScores))
     : undefined;
 
@@ -1317,6 +1316,9 @@ export default function ToolHub(
 
   const calcResult = useMemo(() => calculateToolHubCalcResult(activeCalc, calcInputs, manualCalcScore), [activeCalc, calcInputs, manualCalcScore]);
   const calcError = calcInputError(activeCalc, calcInputs);
+  const calcMissing = activeCalc ? missingFields(activeCalc, calcInputs) : [];
+  const calcMissingYesNo = calcMissing.filter(isYesNoField);
+  const calcPlaceholder = calcMissing.length > 0 ? `${calcMissing.length} felt gjenstår` : "Fyll ut feltene over";
   const calcScoreIsUnbounded = activeCalc?.id === 'fib4' || activeCalc?.id === 'homa-ir' || activeCalc?.id === 'cpeptide-glucose';
   const calcScoreSumCalcIds = ['ipss', 'cat', 'nyha', 'ccs', 'mmrc'];
   const calcScoreFormulaMaxScores: Record<string, number> = { fib4: 10, 'homa-ir': 6, 'cpeptide-glucose': 10 };
@@ -2135,10 +2137,10 @@ export default function ToolHub(
                       </div>
                     </div>
 
-                      <p>{summaryText}</p>
+                      <p>{scoreSummary.missing > 0 ? `${activeTool.name}: ${scoreSummary.thresholdLabel}` : summaryText}</p>
                       <div className="row" style={{ marginTop: 12 }}>
-                        <button type="button" className="button primary" onClick={() => handleCopy(summaryText)}>Kopier totalskår</button>
-                        <button type="button" className="button primary" onClick={() => handleCopy(detailedSummaryText)}>Kopier svar og totalskår</button>
+                        <button type="button" className="button primary" disabled={scoreSummary.missing > 0} onClick={() => handleCopy(summaryText)}>Kopier totalskår</button>
+                        <button type="button" className="button primary" disabled={scoreSummary.missing > 0} onClick={() => handleCopy(detailedSummaryText)}>Kopier svar og totalskår</button>
                         {((activeTool.advice && activeTool.advice.length > 0) || activeTool.nextStepPlaceholder) && (
                           <button
                             type="button"
@@ -2933,7 +2935,7 @@ export default function ToolHub(
                   <HomaIrFields calcInputs={calcInputs} onChange={handleInputChange} />
                 ) : activeCalc.id === 'cpeptide-glucose' ? (
                   <CPeptideGlucoseFields calcInputs={calcInputs} onChange={handleInputChange} />
-                ) : activeCalc.fields.filter((f) => !f.showFor || f.showFor.includes(String(calcInputs[activeCalc.fields[0].id] ?? ""))).map((f, idx) => {
+                ) : visibleFields(activeCalc, calcInputs).map((f, idx) => {
                   const isYesNo = f.options?.length === 2 && f.options[0] === "Nei" && f.options[1] === "Ja";
                   const isVerticalSelect = activeCalc.layout === "vertical-select";
                   const isHorizontalLayout = activeCalc.layout === "horizontal";
@@ -3037,13 +3039,15 @@ export default function ToolHub(
                             position: 'relative'
                           }}>
                             {f.options?.map(option => {
-                              const currentValue = calcInputs[f.id] || "Nei";
+                              const currentValue = calcInputs[f.id];
                               const isActive = currentValue === option;
                               const activeColor = option === "Ja" ? 'var(--primary)' : 'var(--muted)';
                               return (
                                 <button
                                   key={option}
                                   type="button"
+                                  aria-pressed={isActive}
+                                  aria-label={`${f.label}: ${option}`}
                                   onClick={() => handleInputChange(f.id, option)}
                                   style={{
                                     padding: '6px 16px',
@@ -3093,7 +3097,16 @@ export default function ToolHub(
                 
                 {/* Reset button */}
                 {activeCalc && (
-                  <div style={{ margin: '20px 0', maxWidth: 700, display: 'flex', justifyContent: 'center' }}>
+                  <div style={{ margin: '20px 0', maxWidth: 700, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+                    {calcMissingYesNo.length > 1 && (
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={() => { setManualCalcScore(null); setCalcInputs((p) => ({ ...p, ...Object.fromEntries(calcMissingYesNo.map((f) => [f.id, "Nei"])) })); }}
+                      >
+                        Svar Nei på resten
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => { setCalcInputs(defaultCalcInputs(activeCalc)); setManualCalcScore(null); }}
@@ -3223,7 +3236,7 @@ export default function ToolHub(
                       </div>
                     )}
 
-                    <p style={{ fontSize: 20, fontWeight: 700 }}>{calcResult ? calcResult.value : "–"} <span style={{ fontWeight: 400, fontSize: 16 }}>({calcResult ? calcResult.label : calcError ?? "Fyll ut feltene over"})</span></p>
+                    <p style={{ fontSize: 20, fontWeight: 700 }}>{calcResult ? calcResult.value : "–"} <span style={{ fontWeight: 400, fontSize: 16 }}>({calcResult ? calcResult.label : calcError ?? calcPlaceholder})</span></p>
 
                     <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
                       {activeCalc.id === 'bmi' ? (

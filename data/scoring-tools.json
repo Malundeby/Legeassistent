@@ -51,7 +51,7 @@
       },
       {
         "id": "madrs-4",
-        "text": "Redusert nattesoevn",
+        "text": "Redusert nattesøvn",
         "options": [
           { "label": "0 – Sover som vanlig", "score": 0 },
           { "label": "1", "score": 1 },
@@ -90,7 +90,7 @@
       },
       {
         "id": "madrs-7",
-        "text": "Initiativloeshet",
+        "text": "Initiativløshet",
         "options": [
           { "label": "0 – Ingen vansker med å komme i gang", "score": 0 },
           { "label": "1", "score": 1 },
@@ -103,7 +103,7 @@
       },
       {
         "id": "madrs-8",
-        "text": "Svekkede foelser",
+        "text": "Svekkede følelser",
         "options": [
           { "label": "0 – Normal interesse for omgivelsene", "score": 0 },
           { "label": "1", "score": 1 },
@@ -1053,26 +1053,26 @@
     ],
     "thresholds": [
       { "minScore": 0, "label": "Minimal/ingen abstinens" },
-      { "minScore": 8, "label": "Lett til moderat abstinens" },
+      { "minScore": 10, "label": "Lett til moderat abstinens" },
       { "minScore": 16, "label": "Alvorlig abstinens – økt risiko for komplikasjoner (krampeanfall, delirium tremens)" }
     ],
     "advice": [
       {
-        "title": "≤8 poeng – Ingen/minimal abstinens",
+        "title": "0–9 poeng – Ingen/minimal abstinens",
         "tier": "minimal",
         "items": [
           "Symptomstyrt dosering vanligvis ikke nødvendig. Fortsett observasjon."
         ]
       },
       {
-        "title": "9–19 poeng – Lett til moderat abstinens",
+        "title": "10–15 poeng – Lett til moderat abstinens",
         "tier": "mild-mod",
         "items": [
           "Symptomstyrt behandling med benzodiazepiner kan vurderes. Poliklinisk oppfølging kan være aktuelt ved god struktur og støtte rundt pasienten."
         ]
       },
       {
-        "title": "≥20 poeng – Alvorlig abstinens",
+        "title": "≥16 poeng – Alvorlig abstinens",
         "tier": "severe",
         "items": [
           "Avrusning bør skje i regi av spesialisthelsetjenesten. Vurder institusjon spesielt ved tidligere delirium tremens/abstinenskramper, mistanke om dehydrering/elektrolyttforstyrrelse, eller manglende tilgang til strukturert daglig oppfølging."
@@ -1080,12 +1080,12 @@
       },
       {
         "items": [
-          "Kilde: Helsedirektoratet – Poliklinisk avrusning."
+          "Kilde: Helsedirektoratet, nasjonal faglig retningslinje for avrusning (CIWA-Ar under 10, 10–15 og over 15)."
         ]
       }
     ],
     "indication": "CIWA-Ar brukes til å vurdere alvorlighetsgrad av alkoholabstinens hos innlagte eller overvåkede pasienter, og til å styre symptomstyrt dosering av benzodiazepiner under avrusning. Skalaen fylles ut gjentatte ganger for å følge symptomutvikling over tid.",
-    "aboutTest": "Skalaen består av ti ledd som dekker symptomer som kvalme, tremor, svetting, angst, agitasjon og eventuelle persepsjonsforstyrrelser, og er godt validert i avrusningssammenheng. Symptomstyrt dosering basert på CIWA-Ar har vist å redusere unødvendig legemiddelbruk sammenlignet med fast doseringsskjema. Skalaen krever at pasienten kan kommunisere og samarbeide om vurderingen, og er mindre egnet hos pasienter som er intuberte, sterkt agiterte/psykotiske eller har betydelig komorbiditet — her kan andre observasjonsbaserte skalaer, som CIWA-B, være mer egnet."
+    "aboutTest": "Skalaen består av ti ledd som dekker symptomer som kvalme, tremor, svetting, angst, agitasjon og eventuelle persepsjonsforstyrrelser, og er godt validert i avrusningssammenheng. Symptomstyrt dosering basert på CIWA-Ar har vist å redusere unødvendig legemiddelbruk sammenlignet med fast doseringsskjema. Skalaen krever at pasienten kan kommunisere og samarbeide om vurderingen, og er mindre egnet hos pasienter som er intuberte, sterkt agiterte/psykotiske eller har betydelig komorbiditet. Da må vurderingen bygge på klinisk observasjon."
   },
   {
     "id": "ciwa-b",
@@ -1382,8 +1382,8 @@
         ]
       }
     ],
-    "indication": "CIWA-B er en alternativ/utvidet skala for å vurdere alvorlighetsgrad av alkoholabstinens, og kan brukes i situasjoner der standard CIWA-Ar er mindre praktisk gjennomførbar, blant annet fordi den i større grad vektlegger objektivt observerbare tegn.",
-    "aboutTest": "Skalaen inneholder flere ledd enn CIWA-Ar og er i mindre grad avhengig av pasientens egen rapportering av subjektive symptomer. Den er mindre validert i litteraturen enn CIWA-Ar, men brukes på samme måte til å styre symptomstyrt behandling av alkoholabstinens. Klinisk skjønn er fortsatt avgjørende, og skalaen bør brukes som et supplement til, ikke en erstatning for, løpende klinisk observasjon."
+    "indication": "CIWA-B brukes til å vurdere alvorlighetsgrad av benzodiazepinabstinens og til å følge symptomene over tid under nedtrapping. Den skal ikke brukes ved alkoholabstinens; bruk da CIWA-Ar.",
+    "aboutTest": "Skalaen har 20 ledd: 17 spørsmål pasienten svarer på og 3 kliniske observasjoner, og bygger derfor i stor grad på pasientens egen rapportering. Den egner seg til å følge utviklingen, ikke til å styre akutt dosering. Klinisk skjønn er fortsatt avgjørende, og skalaen bør brukes som et supplement til, ikke en erstatning for, løpende klinisk observasjon."
   },
   {
     "id": "cage",

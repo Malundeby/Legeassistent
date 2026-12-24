@@ -1570,50 +1570,37 @@
         ]
       },
       {
-        "id": "crcl",
-        "label": "Kreatininclearance, CrCl (ml/min, Cockcroft-Gault)",
+        "id": "age",
+        "label": "Alder (år)",
         "type": "number",
-        "min": 1,
-        "max": 250,
+        "min": 18,
+        "max": 110,
         "step": 1
       },
       {
-        "id": "age",
-        "label": "Alder ≥80 år",
-        "type": "select",
-        "options": [
-          "Nei",
-          "Ja"
-        ],
-        "showFor": [
-          "Apixaban (Eliquis)",
-          "Dabigatran (Pradaxa)"
-        ]
+        "id": "weight",
+        "label": "Vekt (kg)",
+        "type": "number",
+        "min": 25,
+        "max": 300,
+        "step": 1
       },
       {
-        "id": "weight",
-        "label": "Vekt ≤60 kg",
+        "id": "sex",
+        "label": "Kjønn",
         "type": "select",
         "options": [
-          "Nei",
-          "Ja"
-        ],
-        "showFor": [
-          "Apixaban (Eliquis)",
-          "Edoxaban (Lixiana)"
+          "Mann",
+          "Kvinne"
         ]
       },
       {
         "id": "creatinine",
-        "label": "S-kreatinin ≥133 µmol/L",
-        "type": "select",
-        "options": [
-          "Nei",
-          "Ja"
-        ],
-        "showFor": [
-          "Apixaban (Eliquis)"
-        ]
+        "label": "S-kreatinin (µmol/L)",
+        "type": "number",
+        "min": 20,
+        "max": 2000,
+        "step": 1
       },
       {
         "id": "verapamil",
@@ -1684,7 +1671,7 @@
       }
     ],
     "indication": "Brukes for å finne dosering av DOAK hos voksne med ikke-valvulær atrieflimmer som har indikasjon for antikoagulasjon. Gjelder ikke behandling eller forebygging av venøs tromboembolisme, der dosene er andre. Verktøyet tar hensyn til nyrefunksjon, vekt, alder og de legemidlene som er nevnt i skjemaet, ikke alle interaksjoner.",
-    "aboutTest": "Doseanbefalingene bygger på de godkjente preparatomtalene (EMA) for de fire preparatene. Nyrefunksjonen er kreatininclearance etter Cockcroft-Gault, som preparatomtalene bruker, ikke eGFR. Nyrefunksjon bør reevalueres jevnlig, særlig hos eldre eller pasienter med varierende nyrefunksjon, da dette kan endre riktig dosevalg over tid. Dosering må alltid individualiseres, og verktøyet erstatter ikke en helhetlig klinisk vurdering av blødnings- og tromboserisiko.",
+    "aboutTest": "Doseanbefalingene bygger på de godkjente preparatomtalene (EMA) for de fire preparatene. Kreatininclearance regnes ut med Cockcroft-Gault, som preparatomtalene bruker, ikke eGFR. Nyrefunksjon bør reevalueres jevnlig, særlig hos eldre eller pasienter med varierende nyrefunksjon, da dette kan endre riktig dosevalg over tid. Dosering må alltid individualiseres, og verktøyet erstatter ikke en helhetlig klinisk vurdering av blødnings- og tromboserisiko.",
     "nextStepPlaceholder": "Fyll ut skjemaet over for å få en preparatspesifikk doseringsanbefaling."
   },
   {

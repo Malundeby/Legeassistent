@@ -26,8 +26,8 @@ export function getScoreToolTier(
       if (totalScore === 1) return "borderline";
       return "significant";
     case "ciwa-ar":
-      if (totalScore <= 8) return "minimal";
-      if (totalScore <= 19) return "mild-mod";
+      if (totalScore <= 9) return "minimal";
+      if (totalScore <= 15) return "mild-mod";
       return "severe";
     case "ciwa-b":
       if (totalScore <= 20) return "mild";
@@ -50,4 +50,16 @@ export function getScoreToolTier(
     default:
       return undefined;
   }
+}
+
+/**
+ * Antall spørsmål som må besvares før skåren kan tolkes. ASRS vurderes på del A alene.
+ * Ubesvarte spørsmål teller ellers som 0 og ville gitt et beroligende, men galt svar.
+ */
+export function unansweredCount(
+  toolId: string,
+  questions: { id: string; part?: string }[],
+  answers: Record<string, unknown>
+): number {
+  return questions.filter((q) => (toolId !== "asrs" || q.part === "a") && !answers[q.id]).length;
 }
