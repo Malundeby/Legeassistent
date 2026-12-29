@@ -30,6 +30,16 @@ Appen kjører på http://localhost:3001
 - Andre kan foreslå endringer og nye fraser. Forslag havner på /admin/fraser og varsles på e-post.
 - E-post (forslag og tilbakemeldingsknappen) sendes via Resend: sett `RESEND_API_KEY` og eventuelt `EMAIL_FROM` på Vercel.
 
+## Nettleserutvidelse for fraser
+
+Mappen [extension](extension) er en utvidelse for Chrome og Edge (Manifest V3) som setter inn fraser i vanlige tekstfelt på nettsider:
+
+- `.kode` + mellomrom eller Tab setter inn frasen med den hurtigkoden. Egen frase vinner over fellesfrase.
+- AltGr + mellomrom (reserve: Ctrl+Shift+mellomrom) åpner hurtigsøk i navn og hurtigkode, eller i hele teksten.
+- Dobbeltklikk i frasekatalogen setter inn der markøren sist sto i en annen fane.
+
+Frasene hentes fra [/api/fraser/pakke](app/api/fraser/pakke/route.ts) med innloggingen fra legeassistent.no, og lagres lokalt i nettleseren. Det brukeren skriver, lagres eller sendes aldri. Kjør [sql/0022_frase_hurtigkoder.sql](sql/0022_frase_hurtigkoder.sql) for feltene. Prøv lokalt: `chrome://extensions` → Utviklermodus → Last inn upakket → velg `extension`. Øk `version` i manifest.json ved hver ny utgave.
+
 ## Innlogging (valgfri)
 
 - Hele appen kan brukes uten innlogging.

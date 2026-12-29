@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Legeassistent fraser",
+  "short_name": "Fraser",
+  "version": "1.0.0",
+  "description": "Sett inn fraser fra legeassistent.no i tekstfelt i nettleseren, med hurtigkode, søk eller dobbeltklikk.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["https://www.legeassistent.no/*", "https://legeassistent.no/*"],
+  "background": { "service_worker": "bakgrunn.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["kjerne.js", "felt.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": ["https://www.legeassistent.no/*", "https://legeassistent.no/*"],
+      "js": ["bro.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Legeassistent fraser" },
+  "commands": {
+    "hurtigsok": {
+      "suggested_key": { "default": "Ctrl+Shift+Space", "mac": "Command+Shift+Space" },
+      "description": "Åpne hurtigsøk i fraser"
+    }
+  },
+  "icons": { "16": "ikoner/16.png", "48": "ikoner/48.png", "128": "ikoner/128.png" }
+}

@@ -18,6 +18,12 @@ export const FRASER_CSS = `
 .fk-primary{background:var(--fk-acc);border-color:var(--fk-acc);color:#fff!important}
 .fk-primary:hover{background:var(--primary-dark,#9a4630)}
 .fk-danger{color:var(--fk-danger)!important;border-color:var(--fk-danger)}
+.fk-modes{display:flex;gap:4px;padding:6px 8px 0;flex:none}
+.fk-modes button{border:1px solid var(--fk-bd);border-radius:999px;background:none;padding:2px 10px;font-size:12px;color:var(--fk-muted);cursor:pointer}
+.fk-modes button:hover{color:var(--fk-acc)}
+.fk-modes button.on{background:var(--fk-accbg);border-color:var(--fk-acc);color:var(--fk-acc);font-weight:600}
+.fk-code{margin-left:6px;padding:0 5px;border-radius:5px;background:var(--fk-bg3);color:var(--fk-muted);font:600 11px/1.6 ui-monospace,Consolas,monospace}
+.fk-ph{user-select:none}
 .fk-crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:5px 10px;font-size:12px;color:var(--fk-muted);border-bottom:1px solid var(--fk-bd);min-height:30px;flex:none}
 .fk-crumb button{border:0;background:none;padding:0;cursor:pointer;color:var(--fk-muted)}
 .fk-crumb button:hover{color:var(--fk-acc)}

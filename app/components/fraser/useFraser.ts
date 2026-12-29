@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { askExtensionToSync } from "@/app/utils/fraseBro";
 import { buildIndex, type Phrase, type PhraseCategory, type PhraseIndex, type UserPhrase } from "@/app/utils/fraser";
 
 export interface SuggestionInput {
@@ -11,6 +12,15 @@ export interface SuggestionInput {
   body: string;
   comment?: string;
   website?: string;
+}
+
+export interface UserPhraseInput {
+  id?: string;
+  title: string;
+  body: string;
+  shortcut?: string | null;
+  /** The shared phrase this is a copy of. */
+  source?: Phrase;
 }
 
 export interface FraserStore {
@@ -24,7 +34,7 @@ export interface FraserStore {
   userPhrases: UserPhrase[];
   reload: () => Promise<void>;
   toggleFavorite: (phraseId: string) => Promise<void>;
-  saveUserPhrase: (p: { id?: string; title: string; body: string }) => Promise<string | null>;
+  saveUserPhrase: (p: UserPhraseInput) => Promise<string | null>;
   deleteUserPhrase: (id: string) => Promise<string | null>;
   suggest: (s: SuggestionInput) => Promise<string | null>;
   adminAction: (body: Record<string, unknown>) => Promise<string | null>;
@@ -47,7 +57,7 @@ export function useFraser(): FraserStore {
   const loadCatalog = useCallback(async () => {
     const [c, p] = await Promise.all([
       supabase.from("phrase_categories").select("id, parent_id, name, sort_order"),
-      supabase.from("phrases").select("id, category_id, title, body, sort_order"),
+      supabase.from("phrases").select("id, category_id, title, body, sort_order, shortcut, updated_at"),
     ]);
     if (c.error || p.error) {
       setError("Frasekatalogen kunne ikke lastes. Prøv å laste siden på nytt.");
@@ -70,7 +80,7 @@ export function useFraser(): FraserStore {
       }
       const [f, u, me] = await Promise.all([
         supabase.from("user_phrase_favorites").select("phrase_id"),
-        supabase.from("user_phrases").select("id, title, body").order("title"),
+        supabase.from("user_phrases").select("id, title, body, shortcut, source_phrase_id, source_updated_at").order("title"),
         fetch("/api/fraser/me", { cache: "no-store" })
           .then((r) => r.json())
           .catch(() => ({ admin: false, pending: 0 })),
@@ -98,6 +108,13 @@ export function useFraser(): FraserStore {
 
   const index = useMemo(() => buildIndex(categories, phrases), [categories, phrases]);
 
+  // Keeps the browser extension in step with edits and login changes.
+  useEffect(() => {
+    if (loading) return;
+    const t = setTimeout(askExtensionToSync, 800);
+    return () => clearTimeout(t);
+  }, [loading, phrases, categories, userPhrases, userId]);
+
   const reload = useCallback(async () => {
     await loadCatalog();
     if (userId) await loadUser(userId);
@@ -120,17 +137,26 @@ export function useFraser(): FraserStore {
   );
 
   const saveUserPhrase = useCallback(
-    async (p: { id?: string; title: string; body: string }) => {
+    async (p: UserPhraseInput) => {
       if (!userId) return "Du må være logget inn";
       const title = p.title.trim();
       const body = p.body.trim();
       if (!title || !body) return "Tittel og tekst må fylles ut";
+      const shortcut = p.shortcut ?? null;
       const res = p.id
         ? await supabase
             .from("user_phrases")
-            .update({ title, body, updated_at: new Date().toISOString() })
+            .update({ title, body, shortcut, updated_at: new Date().toISOString() })
             .eq("id", p.id)
-        : await supabase.from("user_phrases").insert({ title, body, user_id: userId });
+        : await supabase.from("user_phrases").insert({
+            title,
+            body,
+            shortcut,
+            user_id: userId,
+            source_phrase_id: p.source?.id ?? null,
+            source_updated_at: p.source?.updated_at ?? null,
+          });
+      if (res.error?.code === "23505") return "Du har allerede en egen frase med denne hurtigkoden";
       if (res.error) return "Kunne ikke lagre frasen";
       await loadUser(userId);
       return null;

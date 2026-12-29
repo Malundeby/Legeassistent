@@ -16,12 +16,72 @@ export interface Phrase {
   title: string;
   body: string;
   sort_order: number | null;
+  /** Hurtigkode without the leading dot, e.g. "rygg" for ".rygg". */
+  shortcut?: string | null;
+  updated_at?: string;
 }
 
 export interface UserPhrase {
   id: string;
   title: string;
   body: string;
+  shortcut?: string | null;
+  /** The shared phrase this one was copied from, and how new that one was then. */
+  source_phrase_id?: string | null;
+  source_updated_at?: string | null;
+}
+
+/** "navn": title and hurtigkode only. "alt": also text and category. */
+export type SearchMode = "navn" | "alt";
+
+/** What the user typed as hurtigkode, without dot and in lower case. Empty gives null. */
+export function cleanShortcut(raw: string): string | null {
+  return raw.trim().replace(/^\.+/, "").toLocaleLowerCase("nb").normalize("NFC") || null;
+}
+
+export function shortcutError(code: string | null): string | null {
+  if (code === null || /^[a-z0-9æøåäöéü_-]{1,40}$/.test(code)) return null;
+  return "Hurtigkoden kan bare ha bokstaver, tall, bindestrek og understrek, uten mellomrom (høyst 40 tegn).";
+}
+
+/** True when the shared phrase has changed after the user made a copy of it. */
+export function sourceChanged(p: UserPhrase, index: PhraseIndex): boolean {
+  const src = p.source_phrase_id ? index.phraseById.get(p.source_phrase_id) : undefined;
+  if (!src?.updated_at || !p.source_updated_at) return false;
+  return Date.parse(src.updated_at) > Date.parse(p.source_updated_at);
+}
+
+/** The user's own phrases that match, hurtigkode and title hits first. */
+export function searchUserPhrases(list: UserPhrase[], query: string, mode: SearchMode = "alt"): UserPhrase[] {
+  const words = searchWords(query);
+  if (!words.length) return [];
+  return list
+    .map((p) => ({ p, score: matchScore(words, p.title, p.shortcut, mode === "alt" ? p.body : "") }))
+    .filter((h) => h.score >= 0)
+    .sort((a, b) => b.score - a.score || a.p.title.localeCompare(b.p.title, "nb"))
+    .map((h) => h.p);
+}
+
+function searchWords(query: string): string[] {
+  return normalize(query)
+    .split(/\s+/)
+    .map((w) => w.replace(/^\.+/, ""))
+    .filter(Boolean);
+}
+
+/** -1 when a word is missing; otherwise higher for hits in hurtigkode, then title. */
+function matchScore(words: string[], title: string, shortcut: string | null | undefined, rest: string): number {
+  const t = normalize(title);
+  const code = shortcut ?? "";
+  const r = normalize(rest);
+  let score = 0;
+  for (const w of words) {
+    if (code === w) score += 1000;
+    else if (code.includes(w)) score += 100;
+    else if (t.includes(w)) score += 10;
+    else if (!r.includes(w)) return -1;
+  }
+  return score;
 }
 
 /** Explicit sort_order first (ascending), then alphabetically (Norwegian collation). */
@@ -119,18 +179,16 @@ export function normalize(text: string): string {
   return text.toLocaleLowerCase("nb").normalize("NFC");
 }
 
-/** Every word must appear in title, body or category path. Title hits rank first. */
-export function searchPhrases(index: PhraseIndex, query: string, limit = 80): Phrase[] {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
+/** Every word must appear in the searched fields. Hurtigkode hits rank first, then title hits. */
+export function searchPhrases(index: PhraseIndex, query: string, mode: SearchMode = "alt", limit = 80): Phrase[] {
+  const words = searchWords(query);
   if (!words.length) return [];
   const hits: { p: Phrase; score: number }[] = [];
   index.phraseById.forEach((p) => {
     if (!index.categories.has(p.category_id)) return;
-    const title = normalize(p.title);
-    const hay = `${title} ${normalize(p.body)} ${normalize(categoryPath(index, p.category_id).join(" "))}`;
-    if (!words.every((w) => hay.includes(w))) return;
-    const score = words.filter((w) => title.includes(w)).length;
-    hits.push({ p, score });
+    const rest = mode === "alt" ? `${p.body} ${categoryPath(index, p.category_id).join(" ")}` : "";
+    const score = matchScore(words, p.title, p.shortcut, rest);
+    if (score >= 0) hits.push({ p, score });
   });
   hits.sort((a, b) => b.score - a.score || a.p.title.localeCompare(b.p.title, "nb"));
   return hits.slice(0, limit).map((h) => h.p);

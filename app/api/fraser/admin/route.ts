@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/supabase/adminAuth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { cleanShortcut, shortcutError } from "@/app/utils/fraser";
 
 /**
  * All writes to the shared phrase catalog. Admin only.
@@ -14,6 +15,7 @@ type Body = {
   name?: string;
   title?: string;
   body?: string;
+  shortcut?: string | null;
   table?: "categories" | "phrases";
   order?: { id: string; sort_order: number }[];
   status?: "godkjent" | "avvist";
@@ -22,6 +24,8 @@ type Body = {
 
 const bad = (msg: string, status = 400) => NextResponse.json({ error: msg }, { status });
 const clean = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
+
+const duplicate = "En annen fellesfrase har allerede denne hurtigkoden";
 
 export async function POST(request: NextRequest) {
   const user = await requireAdmin();
@@ -85,11 +89,15 @@ export async function POST(request: NextRequest) {
       const title = clean(b.title, 160);
       const body = clean(b.body, 8000);
       if (!b.categoryId || !title || !body) return bad("Tittel og tekst må fylles ut");
+      const shortcut = cleanShortcut(typeof b.shortcut === "string" ? b.shortcut : "");
+      const invalid = shortcutError(shortcut);
+      if (invalid) return bad(invalid);
       const { data, error } = await db
         .from("phrases")
-        .insert({ category_id: b.categoryId, title, body })
-        .select("id, category_id, title, body, sort_order")
+        .insert({ category_id: b.categoryId, title, body, shortcut })
+        .select("id, category_id, title, body, sort_order, shortcut, updated_at")
         .single();
+      if (error?.code === "23505") return bad(duplicate, 409);
       if (error) return bad(error.message, 500);
       return NextResponse.json({ phrase: data });
     }
@@ -101,7 +109,14 @@ export async function POST(request: NextRequest) {
       if (b.categoryId) {
         patch.category_id = b.categoryId;
       }
+      if (b.shortcut !== undefined) {
+        const shortcut = cleanShortcut(typeof b.shortcut === "string" ? b.shortcut : "");
+        const invalid = shortcutError(shortcut);
+        if (invalid) return bad(invalid);
+        patch.shortcut = shortcut;
+      }
       const { error } = await db.from("phrases").update(patch).eq("id", b.id);
+      if (error?.code === "23505") return bad(duplicate, 409);
       if (error) return bad(error.message, 500);
       return NextResponse.json({ ok: true });
     }

@@ -5,25 +5,31 @@ import { useProfile } from "../useProfile";
 import { fillSignature } from "@/lib/profile";
 import {
   categoryPath,
+  cleanShortcut,
   descendantIds,
   looksLikePersonalId,
   moveInList,
-  normalize,
   searchPhrases,
+  searchUserPhrases,
+  shortcutError,
+  sourceChanged,
+  type SearchMode,
   type Phrase,
   type PhraseCategory,
   type UserPhrase,
 } from "@/app/utils/fraser";
+import { detectExtension, insertViaExtension } from "@/app/utils/fraseBro";
 import type { FraserStore } from "./useFraser";
 
 const FAV = "__fav";
 const MINE = "__mine";
+const MODE_KEY = "la-frasesok";
 
 type Form =
   | { kind: "suggest"; phraseId?: string; categoryId?: string }
   | { kind: "phrase"; id?: string; categoryId: string }
   | { kind: "category"; id?: string; parentId: string | null }
-  | { kind: "mine"; id?: string };
+  | { kind: "mine"; id?: string; copyOf?: string };
 
 interface Props {
   store: FraserStore;
@@ -45,6 +51,8 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   const [width, setWidth] = useState(800);
   const [path, setPath] = useState<string[]>([]);
   const [q, setQ] = useState("");
+  const [searchMode, setSearchMode] = useState<SearchMode>("navn");
+  const [hasExtension, setHasExtension] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -52,6 +60,24 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   const confirmTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const win = () => rootRef.current?.ownerDocument.defaultView ?? window;
+
+  useEffect(() => detectExtension(() => setHasExtension(true)), []);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(MODE_KEY) === "alt") setSearchMode("alt");
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  function chooseMode(mode: SearchMode) {
+    setSearchMode(mode);
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      /* storage unavailable */
+    }
+  }
 
   // Track our own width (works inside the floating window too).
   useLayoutEffect(() => {
@@ -100,7 +126,7 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   function flash(msg: string) {
     setToast(msg);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 1500);
+    toastTimer.current = setTimeout(() => setToast(null), msg.length > 40 ? 3500 : 1500);
   }
 
   async function copy(title: string, rawText: string) {
@@ -127,6 +153,18 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
     }
     flash(ok ? `Kopiert: ${title}` : "Kunne ikke kopiere");
   }
+
+  /** Double click: straight into the field the user last typed in, through the extension. */
+  async function insert(rawText: string) {
+    if (!hasExtension) return; // the click has already copied the phrase
+    const r = await insertViaExtension(fillSignature(rawText, signerName, signerSignature));
+    if (r.ok) flash(`Satt inn: ${r.host}`);
+    else if (r.reason === "endret-side") flash("Siden er byttet siden sist. Klikk i feltet først. Frasen er kopiert.");
+    else if (r.reason === "ingen-felt") flash("Klikk i feltet der frasen skal stå først. Frasen er kopiert.");
+    else flash("Fikk ikke svar fra utvidelsen. Frasen er kopiert.");
+  }
+
+  const clickHint = hasExtension ? "Klikk for å kopiere, dobbeltklikk for å sette inn" : "Klikk for å kopiere";
 
   function askConfirm(id: string): boolean {
     if (confirm === id) {
@@ -155,15 +193,12 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   // ---------- derived ----------
   const last = path[path.length - 1] ?? null;
   const lastCat = last && last !== FAV && last !== MINE ? index.categories.get(last) ?? null : null;
-  const results = useMemo(() => (q.trim() ? searchPhrases(index, q) : []), [index, q]);
-  const mineResults = useMemo(() => {
-    const words = normalize(q).split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
-    return userPhrases.filter((p) => {
-      const h = normalize(`${p.title} ${p.body}`);
-      return words.every((w) => h.includes(w));
-    });
-  }, [q, userPhrases]);
+  const results = useMemo(() => (q.trim() ? searchPhrases(index, q, searchMode) : []), [index, q, searchMode]);
+  const mineResults = useMemo(() => searchUserPhrases(userPhrases, q, searchMode), [q, userPhrases, searchMode]);
+  const fullTextHits = useMemo(
+    () => (q.trim() && searchMode === "navn" ? searchPhrases(index, q).length + searchUserPhrases(userPhrases, q).length : 0),
+    [index, userPhrases, q, searchMode]
+  );
 
   const childrenOf = (id: string | null) => index.children.get(id) ?? [];
   const hasChildren = (id: string) => childrenOf(id).length > 0;
@@ -236,11 +271,15 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
     const fav = favorites.has(p.id);
     const siblings = (index.phrases.get(p.category_id) ?? []).map((x) => x.id);
     return (
-      <div key={p.id} className="fk-ph" onClick={() => copy(p.title, p.body)} title="Klikk for å kopiere">
+      <div key={p.id} className="fk-ph" onClick={() => copy(p.title, p.body)} onDoubleClick={() => insert(p.body)} title={clickHint}>
         {showPath && <div className="fk-ph-p">{categoryPath(index, p.category_id).join(" › ")}</div>}
         <div className="fk-ph-t">
-          <span>{p.title}</span>
-          <span className="fk-acts" onClick={(e) => e.stopPropagation()}>
+          <span>{p.title}{p.shortcut && <code className="fk-code">.{p.shortcut}</code>}</span>
+          <span className="fk-acts" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            {userId && (
+              <button className="fk-ic" title="Lag egen kopi" aria-label={`Lag egen kopi av ${p.title}`}
+                onClick={() => setForm({ kind: "mine", copyOf: p.id })}>⧉</button>
+            )}
             {userId && (
               <button className={`fk-ic${fav ? " on" : ""}`} title={fav ? "Fjern fra favoritter" : "Legg til i favoritter"}
                 onClick={() => store.toggleFavorite(p.id)}>
@@ -278,11 +317,12 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
 
   function mineItem(p: UserPhrase, showLabel: boolean) {
     return (
-      <div key={p.id} className="fk-ph" onClick={() => copy(p.title, p.body)} title="Klikk for å kopiere">
+      <div key={p.id} className="fk-ph" onClick={() => copy(p.title, p.body)} onDoubleClick={() => insert(p.body)} title={clickHint}>
         {showLabel && <div className="fk-ph-p">Mine fraser</div>}
+        {sourceChanged(p, index) && <div className="fk-ph-p">Originalen i fellespakken er endret etter at du laget kopien</div>}
         <div className="fk-ph-t">
-          <span>{p.title}</span>
-          <span className="fk-acts" onClick={(e) => e.stopPropagation()}>
+          <span>{p.title}{p.shortcut && <code className="fk-code">.{p.shortcut}</code>}</span>
+          <span className="fk-acts" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
             <button className="fk-ic" title="Rediger" onClick={() => setForm({ kind: "mine", id: p.id })}>✎</button>
             <button
               className={`fk-ic del${confirm === p.id ? " confirm" : ""}`}
@@ -362,7 +402,14 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
       const total = results.length + mineResults.length;
       return (
         <div className="fk-col wide">
-          {total === 0 && <div className="fk-empty">Ingen treff</div>}
+          {total === 0 && (
+            <div className="fk-empty">
+              {searchMode === "navn" ? "Ingen treff i navn eller hurtigkode." : "Ingen treff"}
+              {searchMode === "navn" && fullTextHits > 0 && (
+                <button className="fk-add" onClick={() => chooseMode("alt")}>Vis {fullTextHits} treff i hele teksten</button>
+              )}
+            </div>
+          )}
           {mineResults.map((p) => mineItem(p, true))}
           {results.map((p) => phraseItem(p, true))}
         </div>
@@ -490,7 +537,7 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
         <input
           ref={searchRef}
           className="fk-search"
-          placeholder="Søk i alle fraser"
+          placeholder={searchMode === "navn" ? "Søk i navn og hurtigkode" : "Søk i hele teksten"}
           aria-label="Søk i fraser"
           value={q}
           onChange={(e) => {
@@ -508,6 +555,14 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
             }
           }}
         />
+      </div>
+      <div className="fk-modes" role="group" aria-label="Søk i">
+        <button type="button" className={searchMode === "navn" ? "on" : ""} aria-pressed={searchMode === "navn"} onClick={() => chooseMode("navn")}>
+          Navn og hurtigkode
+        </button>
+        <button type="button" className={searchMode === "alt" ? "on" : ""} aria-pressed={searchMode === "alt"} onClick={() => chooseMode("alt")}>
+          Hele teksten
+        </button>
       </div>
       <div className="fk-crumb">
         {crumbs()}
@@ -540,10 +595,12 @@ function FormView({
   const { index, userPhrases } = store;
   const phrase = form.kind === "phrase" || form.kind === "suggest" ? index.phraseById.get((form as { id?: string; phraseId?: string }).id ?? (form as { phraseId?: string }).phraseId ?? "") : undefined;
   const mine = form.kind === "mine" && form.id ? userPhrases.find((p) => p.id === form.id) : undefined;
+  const original = form.kind === "mine" && form.copyOf ? index.phraseById.get(form.copyOf) : undefined;
   const cat = form.kind === "category" && form.id ? index.categories.get(form.id) : undefined;
 
-  const [title, setTitle] = useState(phrase?.title ?? mine?.title ?? "");
-  const [text, setText] = useState(phrase?.body ?? mine?.body ?? "");
+  const [title, setTitle] = useState(phrase?.title ?? mine?.title ?? original?.title ?? "");
+  const [text, setText] = useState(phrase?.body ?? mine?.body ?? original?.body ?? "");
+  const [shortcut, setShortcut] = useState(phrase?.shortcut ?? mine?.shortcut ?? original?.shortcut ?? "");
   const [name, setName] = useState(cat?.name ?? "");
   const [comment, setComment] = useState("");
   const [website, setWebsite] = useState("");
@@ -572,6 +629,7 @@ function FormView({
     e.preventDefault();
     if (busy) return;
     setErr(null);
+    const code = cleanShortcut(shortcut);
     let error: string | null = null;
     setBusy(true);
     if (form.kind === "category") {
@@ -584,14 +642,18 @@ function FormView({
         );
     } else if (!title.trim() || !text.trim()) {
       error = "Tittel og tekst må fylles ut";
+    } else if (form.kind !== "suggest" && shortcutError(code)) {
+      error = shortcutError(code);
+    } else if (form.kind !== "suggest" && pii) {
+      error = "Teksten ser ut til å inneholde et fødselsnummer. Fjern pasientopplysninger før du lagrer.";
     } else if (form.kind === "phrase") {
       error = await store.adminAction(
         form.id
-          ? { action: "updatePhrase", id: form.id, title, body: text, categoryId }
-          : { action: "createPhrase", categoryId, title, body: text }
+          ? { action: "updatePhrase", id: form.id, title, body: text, categoryId, shortcut: code ?? "" }
+          : { action: "createPhrase", categoryId, title, body: text, shortcut: code ?? "" }
       );
     } else if (form.kind === "mine") {
-      error = await store.saveUserPhrase({ id: form.id, title, body: text });
+      error = await store.saveUserPhrase({ id: form.id, title, body: text, shortcut: code, source: original });
     } else if (pii) {
       error = "Fjern fødselsnummer og andre pasientopplysninger før du sender.";
     } else {
@@ -638,7 +700,7 @@ function FormView({
       ? categoryPath(index, phrase?.category_id ?? form.categoryId ?? null).join(" › ")
       : form.kind === "phrase"
         ? null
-        : "Bare du ser dine egne fraser.";
+        : "Bare du ser dine egne fraser. Ikke lagre pasientopplysninger i dem.";
 
   return (
     <form className="fk-form" onSubmit={submit}>
@@ -648,6 +710,12 @@ function FormView({
       )}
       <label htmlFor="fk-title">Tittel</label>
       <input id="fk-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} autoFocus={!phrase && !mine} />
+      {form.kind !== "suggest" && (
+        <>
+          <label htmlFor="fk-shortcut">Hurtigkode (valgfri), for eksempel rygg. Skriv .rygg og mellomrom for å sette inn.</label>
+          <input id="fk-shortcut" value={shortcut} onChange={(e) => setShortcut(e.target.value)} maxLength={41} autoComplete="off" spellCheck={false} />
+        </>
+      )}
       <label htmlFor="fk-text">Tekst</label>
       <textarea id="fk-text" value={text} onChange={(e) => setText(e.target.value)} rows={7} maxLength={8000} autoFocus={Boolean(phrase || mine)} />
       {form.kind === "phrase" && (

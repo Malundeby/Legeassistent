@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   buildIndex,
   categoryPath,
+  cleanShortcut,
   descendantIds,
   looksLikePersonalId,
   moveInList,
   searchPhrases,
+  shortcutError,
+  sourceChanged,
   type Phrase,
   type PhraseCategory,
 } from "./fraser";
@@ -59,6 +62,28 @@ describe("frasekatalog", () => {
     expect(searchPhrases(idx, "bilyd").map((p) => p.id)).toEqual(["p2", "p1"]);
     expect(searchPhrases(idx, "undersøkelse normal").map((p) => p.id).sort()).toEqual(["p1", "p3"]);
     expect(searchPhrases(idx, "   ")).toEqual([]);
+  });
+
+  it("søker bare i navn og hurtigkode når det er valgt", () => {
+    const idx = buildIndex(cats, phrases.map((p) => (p.id === "p3" ? { ...p, shortcut: "mage" } : p)));
+    expect(searchPhrases(idx, "bilyd", "navn").map((p) => p.id)).toEqual(["p2"]);
+    expect(searchPhrases(idx, ".mage", "navn").map((p) => p.id)).toEqual(["p3"]);
+    expect(searchPhrases(idx, "uøm", "navn")).toEqual([]);
+    expect(searchPhrases(idx, "uøm", "alt").map((p) => p.id)).toEqual(["p3"]);
+  });
+
+  it("rydder og sjekker hurtigkoder", () => {
+    expect(cleanShortcut(" .Rygg ")).toBe("rygg");
+    expect(cleanShortcut("  ")).toBeNull();
+    expect(shortcutError("rygg-us")).toBeNull();
+    expect(shortcutError("to ord")).not.toBeNull();
+  });
+
+  it("ser når originalen er endret etter kopiering", () => {
+    const idx = buildIndex(cats, [{ ...phrases[0], updated_at: "2026-12-02T10:00:00Z" }]);
+    const copy = { id: "m", title: "t", body: "b", source_phrase_id: "p1" };
+    expect(sourceChanged({ ...copy, source_updated_at: "2026-12-01T10:00:00Z" }, idx)).toBe(true);
+    expect(sourceChanged({ ...copy, source_updated_at: "2026-12-02T10:00:00Z" }, idx)).toBe(false);
   });
 
   it("flytter elementer opp og ned", () => {
