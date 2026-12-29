@@ -2,6 +2,7 @@
    What the user types is only compared with the codes here. It is never stored or sent. */
 (() => {
   const { codeBefore, codeMap, search, excerpt } = LAFraser;
+  const { CURSOR, parse, plain, html, hasFormat, visible } = LASmart;
   const ownSite = /(^|\.)legeassistent\.no$/.test(location.hostname);
   const topHost = (() => {
     try {
@@ -84,10 +85,11 @@
   document.addEventListener("selectionchange", remember, true);
 
   // ---------- insertion ----------
-  /** Inserts at the cursor through the browser's own editing, so undo and the page's own handling still work. */
-  function insertAt(el, text) {
+  const selectionOf = (el) => el.getRootNode().getSelection?.() ?? document.getSelection();
+
+  /** Plain text at the cursor through the browser's own editing, so undo and the page's own handling still work. */
+  function insertPlain(el, text) {
     if (isBox(el)) {
-      if (el.localName === "input") text = text.replace(/\s*\n\s*/g, " ");
       const start = el.selectionStart, end = el.selectionEnd, before = el.value;
       if (document.execCommand("insertText", false, text) && el.value !== before) return true;
       const proto = el.localName === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -105,17 +107,83 @@
     return ok;
   }
 
-  function insertRemembered(text) {
+  /** Puts the cursor in front of `rest`, the text just inserted. Counts letters only, since
+      a line break can be a <br> or a new block depending on the editor. */
+  function moveBefore(el, rest) {
+    const sel = selectionOf(el);
+    const nodes = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const end = document.createRange();
+    end.setStart(el, 0);
+    end.setEnd(sel.focusNode, sel.focusOffset);
+    while (walk.nextNode()) if (end.intersectsNode(walk.currentNode)) nodes.push(walk.currentNode);
+    let left = rest.replaceAll("\n", "").length;
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      const length = n === sel.focusNode ? sel.focusOffset : n.length;
+      // At a line break the cursor belongs at the end of the line before.
+      if (length > left || (length === left && !rest.startsWith("\n"))) return sel.collapse(n, length - left);
+      left -= length;
+    }
+  }
+
+  /** Into a rich text field. Editors that handle paste themselves (CKEditor, Quill, TinyMCE …) get it
+      that way, since they undo changes made behind their back. Other fields use the browser's editing. */
+  function insertRich(el, markup) {
+    const formatted = hasFormat(markup) && el.getAttribute("contenteditable") !== "plaintext-only";
+    const clean = markup.replaceAll(CURSOR, "");
+    const rest = (formatted ? visible(markup) : plain(markup)).split(CURSOR)[1];
+    // The editor must first notice what is selected. The code is replaced by the insertion.
+    setTimeout(() => {
+      const data = new DataTransfer();
+      if (formatted) data.setData("text/html", html(clean));
+      data.setData("text/plain", plain(clean));
+      const before = el.innerHTML;
+      const node = selectionOf(el).anchorNode;
+      const at = node && el.contains(node) ? (node.nodeType === 1 ? node : node.parentElement) : el;
+      const taken = !at.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true, composed: true }));
+      if (!taken && !(formatted && document.execCommand("insertHTML", false, html(clean)))) insertPlain(el, plain(clean));
+      setTimeout(() => {
+        // Some editors refuse the paste without inserting anything.
+        if (taken && el.isConnected && el.innerHTML === before) insertPlain(el, plain(clean));
+        if (rest) moveBefore(el, rest);
+        remember();
+      }, taken ? 200 : 0);
+    }, 20);
+    return true;
+  }
+
+  /** Inserts finished text (may have formatting marks and a cursor mark) at the cursor. */
+  function insertAt(el, markup) {
+    if (!isBox(el)) return insertRich(el, markup);
+    let text = plain(markup);
+    if (el.localName === "input") text = text.replace(/\s*\n\s*/g, " ");
+    const [first, rest] = text.split(CURSOR);
+    const start = el.selectionStart;
+    const ok = insertPlain(el, first + (rest ?? ""));
+    if (ok && rest) el.setSelectionRange(start + first.length, start + first.length);
+    return ok;
+  }
+
+  /** Back to the remembered field and place, then insert. codeLength: how much right before the cursor to replace. */
+  function insertRemembered(markup, codeLength = 0) {
     const { el, range } = last;
     el.focus({ preventScroll: true });
     if (range) {
-      const s = el.getRootNode().getSelection?.() ?? document.getSelection();
+      const s = selectionOf(el);
       s.removeAllRanges();
       s.addRange(range);
     }
-    const ok = insertAt(el, text);
+    if (codeLength) selectBack(el, codeLength);
+    const ok = insertAt(el, markup);
     if (ok) el.scrollIntoView?.({ block: "nearest" });
     return ok;
+  }
+
+  function selectBack(el, length) {
+    if (isBox(el)) return el.setSelectionRange(el.selectionStart - length, el.selectionStart);
+    const { anchorNode, anchorOffset } = selectionOf(el);
+    selectionOf(el).setBaseAndExtent(anchorNode, anchorOffset - length, anchorNode, anchorOffset);
   }
 
   // ---------- 1: hurtigkode ----------
@@ -136,14 +204,15 @@
     const found = before && codeBefore(before);
     const phrase = found && codes.get(found.code);
     if (!phrase) return false;
-    if (isBox(el)) {
-      el.setSelectionRange(el.selectionStart - found.length, el.selectionStart);
-    } else {
-      const s = el.getRootNode().getSelection?.() ?? document.getSelection();
-      const { anchorNode, anchorOffset } = s;
-      s.setBaseAndExtent(anchorNode, anchorOffset - found.length, anchorNode, anchorOffset);
+    const smart = parse(phrase.body);
+    if (smart.prompts.length) {
+      // The code stays in the field until the form is filled in, so Esc changes nothing.
+      remember();
+      openForm(openShell(last), phrase, smart, found.length);
+      return true;
     }
-    insertAt(el, phrase.body);
+    selectBack(el, found.length);
+    insertAt(el, smart.render());
     remember();
     return true;
   }
@@ -153,7 +222,7 @@
     // Only real key presses. A page must not be able to pull phrases out by itself.
     if (!e.isTrusted) return;
     if (palette) {
-      paletteKey(e);
+      if (!e.isComposing) palette.key(e);
       e.stopImmediatePropagation();
       return;
     }
@@ -203,6 +272,20 @@ code{margin-left:7px;padding:1px 6px;border-radius:5px;background:#e7d9c6;font:6
 .utdrag{font-size:13px;color:#6b5240}
 mark{background:#f7d58a;color:inherit;border-radius:3px}
 .tom{padding:20px;text-align:center;color:#6b5240}
+.skjema{overflow:auto;padding:12px 14px}
+.skjema h2{margin:0 0 10px;font-size:16px;color:#3c2a1f}
+.felt{margin-bottom:12px}
+.felt>.ledd{display:block;margin-bottom:4px;font-size:13px;font-weight:600;color:#5d4636}
+.svar{display:flex;flex-wrap:wrap;gap:6px;border-radius:9px;outline:none;padding:2px}
+.svar:focus{box-shadow:0 0 0 2px #b5573f}
+.svar button{border:1px solid #d8bf9d;background:#fff;border-radius:8px;padding:5px 11px;font:14px system-ui,"Segoe UI",sans-serif;color:#4a3527;cursor:pointer;text-align:left}
+.svar button[aria-checked=true]{background:#b5573f;border-color:#b5573f;color:#fff}
+.svar button small{opacity:.65;margin-right:6px}
+.vis{border-top:1px dashed #d8bf9d;padding-top:10px;color:#4a3527;overflow-wrap:anywhere}
+.vis p,.vis ul,.vis ol,.vis h3{margin:0 0 6px}.vis h3{font-size:15px}.vis ul,.vis ol{padding-left:22px}
+.knapper{display:flex;gap:8px;justify-content:flex-end;padding:0 14px 12px}
+.knapper button{height:34px;border:1px solid #b5573f;border-radius:8px;padding:0 14px;font:600 14px system-ui,"Segoe UI",sans-serif;cursor:pointer;background:none;color:#9a4630}
+.knapper button.hoved{background:#b5573f;color:#fff}
 .bunn{padding:7px 12px;border-top:1px solid #e2cdb0;font-size:12px;color:#7a5f4a}`;
 
   function h(tag, props = {}, ...children) {
@@ -211,18 +294,30 @@ mark{background:#f7d58a;color:inherit;border-radius:3px}
     return el;
   }
 
-  function openPalette() {
-    if (palette || !document.documentElement) return;
-    remember();
-    // A code or text in a field this page has since removed must not be a target.
-    const active = editable(deepActive());
-    const target = active && last?.el === active ? last : null;
-
+  /** The frame shared by the search and the form: backdrop, box and where to insert. */
+  function openShell(target) {
     const host = document.createElement("legeassistent-sok");
     const root = host.attachShadow({ mode: "closed" });
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(CSS);
     root.adoptedStyleSheets = [sheet];
+    const backdrop = h("div", { className: "bak" });
+    const box = h("div", { className: "boks" });
+    box.setAttribute("role", "dialog");
+    root.append(backdrop, box);
+    backdrop.addEventListener("mousedown", (e) => { e.preventDefault(); closePalette(); });
+    // Inside an open modal dialog everything outside it is blocked, so join the dialog.
+    (target?.el.closest?.("dialog[open]") ?? document.body ?? document.documentElement).append(host);
+    return (palette = { host, root, box, target, update() {}, key() {} });
+  }
+
+  function openPalette() {
+    if (palette || !document.documentElement) return;
+    remember();
+    // A field this page has since removed must not be a target.
+    const active = editable(deepActive());
+    const target = active && last?.el === active ? last : null;
+    const p = openShell(target);
 
     const input = h("input", { type: "text", spellcheck: false, autocomplete: "off" });
     input.setAttribute("aria-label", "Søk i fraser");
@@ -232,17 +327,13 @@ mark{background:#f7d58a;color:inherit;border-radius:3px}
     count.setAttribute("aria-live", "polite");
     const list = h("div", { className: "liste" });
     list.setAttribute("role", "listbox");
-    const backdrop = h("div", { className: "bak" });
     const foot = h("div", {
       className: "bunn",
       textContent: target ? "Enter setter inn   ·   Tab bytter søkemåte   ·   Esc lukker" : "Ingen skrivefelt er valgt. Enter kopierer frasen   ·   Tab bytter søkemåte   ·   Esc lukker",
     });
-    const box = h("div", { className: "boks" }, h("div", { className: "topp" }, input, h("div", { className: "valg" }, nameBtn, allBtn, count)), list, foot);
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "Hurtigsøk i fraser");
-    root.append(backdrop, box);
-
-    const p = (palette = { host, target, hits: [], index: 0, mode: settings.sokevalg === "siste" ? settings.sistSokt : settings.sokevalg });
+    p.box.append(h("div", { className: "topp" }, input, h("div", { className: "valg" }, nameBtn, allBtn, count)), list, foot);
+    p.box.setAttribute("aria-label", "Hurtigsøk i fraser");
+    Object.assign(p, { hits: [], index: 0, mode: settings.sokevalg === "siste" ? settings.sistSokt : settings.sokevalg, key: searchKey });
 
     p.setMode = (mode) => {
       p.mode = mode;
@@ -262,7 +353,7 @@ mark{background:#f7d58a;color:inherit;border-radius:3px}
       list.replaceChildren(
         ...(p.hits.length
           ? p.hits.map((x, i) => {
-              const [a, b, c] = excerpt(x.body, q);
+              const [a, b, c] = excerpt(plain(x.body), q);
               const row = h("div", { className: "rad" },
                 h("div", {}, h("span", { className: "navn", textContent: x.title }), ...(x.code ? [h("code", { textContent: `.${x.code}` })] : [])),
                 h("div", { className: "sti", textContent: x.own ? "Mine fraser" : `Fellespakken › ${x.path}` }),
@@ -289,10 +380,6 @@ mark{background:#f7d58a;color:inherit;border-radius:3px}
 
     nameBtn.addEventListener("click", () => p.setMode("navn"));
     allBtn.addEventListener("click", () => p.setMode("alt"));
-    backdrop.addEventListener("mousedown", (e) => { e.preventDefault(); closePalette(); });
-
-    // Inside an open modal dialog everything outside it is blocked, so join the dialog.
-    (target?.el.closest?.("dialog[open]") ?? document.body ?? document.documentElement).append(host);
     p.update();
     input.focus();
   }
@@ -316,20 +403,127 @@ mark{background:#f7d58a;color:inherit;border-radius:3px}
     const p = palette;
     const phrase = p?.hits[i];
     if (!phrase) return;
+    const smart = parse(phrase.body);
+    if (smart.prompts.length) openForm(p, phrase, smart);
+    else finish(phrase.title, smart.render());
+  }
+
+  /** Closes the box and puts the text in the field, or on the clipboard when there is none. */
+  function finish(title, markup, codeLength = 0) {
+    const p = palette;
     closePalette(false);
     if (p.target?.el.isConnected) {
       last = p.target;
-      if (insertRemembered(phrase.body)) return;
+      if (insertRemembered(markup, codeLength)) return;
     }
-    copy(phrase);
+    copy(title, markup.replaceAll(CURSOR, ""));
   }
 
-  async function copy(phrase) {
+  async function copy(title, markup) {
     try {
-      await navigator.clipboard.writeText(phrase.body);
-      toast(`Kopiert: ${phrase.title}`);
+      const item = { "text/plain": new Blob([plain(markup)], { type: "text/plain" }) };
+      if (hasFormat(markup)) item["text/html"] = new Blob([html(markup)], { type: "text/html" });
+      await navigator.clipboard.write([new ClipboardItem(item)]);
+      toast(`Kopiert: ${title}`);
     } catch {
       toast("Frasen kunne ikke settes inn her. Åpne den på legeassistent.no.");
+    }
+  }
+
+  // ---------- form for smart text ----------
+  function openForm(p, phrase, smart, codeLength = 0) {
+    const values = {};
+    const stops = [];
+    const preview = h("div", { className: "vis" });
+    const foot = h("div", { className: "bunn" });
+    foot.setAttribute("aria-live", "polite");
+    const insertBtn = h("button", { type: "button", className: "hoved", textContent: p.target ? "Sett inn" : "Kopier" });
+    const cancelBtn = h("button", { type: "button", textContent: "Avbryt" });
+
+    const rows = smart.prompts.map((q) => {
+      let control;
+      if (q.type === "felt") {
+        control = h("input", { type: "text", autocomplete: "off", spellcheck: false });
+        control.setAttribute("aria-label", q.label);
+        control.read = () => (values[q.key] = control.value);
+      } else {
+        const names = q.type === "valg" ? q.options : ["Ta med"];
+        control = h("div", { className: "svar", tabIndex: 0 });
+        control.setAttribute("role", q.type === "valg" ? "radiogroup" : "group");
+        control.setAttribute("aria-label", q.type === "valg" ? q.label : q.text);
+        const buttons = names.map((name, i) => {
+          const b = h("button", { type: "button", tabIndex: -1 }, ...(q.type === "valg" && i < 9 ? [h("small", { textContent: String(i + 1) })] : []), plain(name));
+          b.setAttribute("role", q.type === "valg" ? "radio" : "checkbox");
+          b.addEventListener("mousedown", (e) => e.preventDefault());
+          b.addEventListener("click", () => { control.pick(i); control.focus(); });
+          return b;
+        });
+        control.append(...buttons);
+        control.show = () => buttons.forEach((b, i) => b.setAttribute("aria-checked", String(q.type === "valg" ? values[q.key] === i : Boolean(values[q.key]))));
+        control.pick = (i) => {
+          if (i < 0 || i >= names.length) return;
+          values[q.key] = q.type === "valg" ? i : !values[q.key];
+          control.show();
+          p.update();
+        };
+        control.step = (d) => {
+          if (q.type !== "valg") return;
+          const at = values[q.key];
+          control.pick(at === undefined ? (d > 0 ? 0 : names.length - 1) : (at + d + names.length) % names.length);
+        };
+        control.show();
+      }
+      stops.push(control);
+      return h("div", { className: "felt" }, h("span", { className: "ledd", textContent: q.type === "valgfri" ? plain(q.text) : q.label }), control);
+    });
+    stops.push(insertBtn, cancelBtn);
+
+    const submit = () => finish(phrase.title, smart.render(values), codeLength);
+    insertBtn.addEventListener("click", submit);
+    cancelBtn.addEventListener("click", () => closePalette());
+
+    p.update = () => {
+      for (const s of stops) s.read?.();
+      // html() escapes everything and adds only its own tags.
+      preview.innerHTML = trusted(html(smart.render(values).replaceAll(CURSOR, "")));
+      const n = smart.missing(values);
+      foot.textContent = (n ? `${n} felt er ikke fylt ut og blir merket med [ ] i teksten` : "Alt er fylt ut") + "   ·   Tab neste   ·   Piler eller tall velger   ·   Enter setter inn   ·   Esc lukker";
+    };
+    p.key = (e) => {
+      const at = stops.indexOf(p.root.activeElement);
+      const c = stops[at];
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+      else if (e.key === "Tab") {
+        e.preventDefault();
+        stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        c === cancelBtn ? closePalette() : submit();
+      } else if (c?.pick && step) { e.preventDefault(); c.step(step); }
+      else if (c?.pick && e.key === " ") { e.preventDefault(); c.pick(0); }
+      else if (c?.pick && /^[1-9]$/.test(e.key)) { e.preventDefault(); c.pick(Number(e.key) - 1); }
+    };
+
+    p.box.replaceChildren(
+      h("div", { className: "skjema" }, h("h2", { textContent: phrase.title }), ...rows, preview),
+      h("div", { className: "knapper" }, cancelBtn, insertBtn),
+      foot
+    );
+    p.box.setAttribute("aria-label", `Fyll ut ${phrase.title}`);
+    p.update();
+    stops[0].focus();
+  }
+
+  /** Pages may demand TrustedHTML (Google and others). */
+  let policy;
+  function trusted(s) {
+    if (!window.trustedTypes) return s;
+    try {
+      policy ??= trustedTypes.createPolicy("legeassistent-fraser", { createHTML: (x) => x });
+      return policy.createHTML(s);
+    } catch {
+      return s;
     }
   }
 
@@ -346,9 +540,8 @@ mark{background:#f7d58a;color:inherit;border-radius:3px}
     setTimeout(() => host.remove(), 2600);
   }
 
-  function paletteKey(e) {
+  function searchKey(e) {
     const p = palette;
-    if (e.isComposing) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) {
       e.preventDefault();

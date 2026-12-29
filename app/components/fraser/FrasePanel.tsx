@@ -18,6 +18,8 @@ import {
   type PhraseCategory,
   type UserPhrase,
 } from "@/app/utils/fraser";
+import { hasFormat, parseSmart, plainText, richHtml, withoutCursor } from "@/app/utils/smarttekst";
+import { FillForm, TextEditor } from "./FraseTekst";
 import { detectExtension, insertViaExtension } from "@/app/utils/fraseBro";
 import type { FraserStore } from "./useFraser";
 
@@ -30,6 +32,9 @@ type Form =
   | { kind: "phrase"; id?: string; categoryId: string }
   | { kind: "category"; id?: string; parentId: string | null }
   | { kind: "mine"; id?: string; copyOf?: string };
+
+/** A phrase with smart fields waiting to be filled in. */
+type Fill = { kind: "fill"; title: string; body: string };
 
 interface Props {
   store: FraserStore;
@@ -52,8 +57,8 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
   const [path, setPath] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [searchMode, setSearchMode] = useState<SearchMode>("navn");
-  const [hasExtension, setHasExtension] = useState(false);
-  const [form, setForm] = useState<Form | null>(null);
+  const [extension, setExtension] = useState<null | "enkel" | "smart">(null);
+  const [form, setForm] = useState<Form | Fill | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -61,7 +66,7 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
 
   const win = () => rootRef.current?.ownerDocument.defaultView ?? window;
 
-  useEffect(() => detectExtension(() => setHasExtension(true)), []);
+  useEffect(() => detectExtension((smart) => setExtension(smart ? "smart" : "enkel")), []);
   useEffect(() => {
     try {
       if (localStorage.getItem(MODE_KEY) === "alt") setSearchMode("alt");
@@ -129,12 +134,31 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
     toastTimer.current = setTimeout(() => setToast(null), msg.length > 40 ? 3500 : 1500);
   }
 
-  async function copy(title: string, rawText: string) {
-    const text = fillSignature(rawText, signerName, signerSignature);
-    const w = win();
+  const filled = (rawText: string) => fillSignature(rawText, signerName, signerSignature);
+
+  /** Click: copies at once, or asks first when the phrase has fields to fill in. */
+  function pick(title: string, rawText: string) {
+    const smart = parseSmart(filled(rawText));
+    if (smart.prompts.length) setForm({ kind: "fill", title, body: filled(rawText) });
+    else copyMarkup(title, smart.render());
+  }
+
+  async function copyMarkup(title: string, markup: string) {
+    const clean = withoutCursor(markup);
+    const text = plainText(clean);
+    const w = win() as Window & typeof globalThis;
     let ok = false;
     try {
-      await w.navigator.clipboard.writeText(text);
+      if (hasFormat(clean) && w.ClipboardItem) {
+        await w.navigator.clipboard.write([
+          new w.ClipboardItem({
+            "text/plain": new w.Blob([text], { type: "text/plain" }),
+            "text/html": new w.Blob([richHtml(clean)], { type: "text/html" }),
+          }),
+        ]);
+      } else {
+        await w.navigator.clipboard.writeText(text);
+      }
       ok = true;
     } catch {
       const doc = w.document;
@@ -152,19 +176,28 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
       ta.remove();
     }
     flash(ok ? `Kopiert: ${title}` : "Kunne ikke kopiere");
+    return ok;
   }
 
-  /** Double click: straight into the field the user last typed in, through the extension. */
-  async function insert(rawText: string) {
-    if (!hasExtension) return; // the click has already copied the phrase
-    const r = await insertViaExtension(fillSignature(rawText, signerName, signerSignature));
-    if (r.ok) flash(`Satt inn: ${r.host}`);
-    else if (r.reason === "endret-side") flash("Siden er byttet siden sist. Klikk i feltet først. Frasen er kopiert.");
-    else if (r.reason === "ingen-felt") flash("Klikk i feltet der frasen skal stå først. Frasen er kopiert.");
-    else flash("Fikk ikke svar fra utvidelsen. Frasen er kopiert.");
+  /** Straight into the field the user last typed in, through the extension. */
+  async function insertMarkup(title: string, markup: string) {
+    const r = await insertViaExtension(extension === "smart" ? markup : plainText(withoutCursor(markup)));
+    if (r.ok) return flash(`Satt inn: ${r.host}`);
+    const copied = await copyMarkup(title, markup);
+    const tail = copied ? " Frasen er kopiert." : "";
+    if (r.reason === "endret-side") flash(`Siden er byttet siden sist. Klikk i feltet først.${tail}`);
+    else if (r.reason === "ingen-felt") flash(`Klikk i feltet der frasen skal stå først.${tail}`);
+    else flash(`Fikk ikke svar fra utvidelsen.${tail}`);
   }
 
-  const clickHint = hasExtension ? "Klikk for å kopiere, dobbeltklikk for å sette inn" : "Klikk for å kopiere";
+  /** Double click. Phrases with fields have already opened the form on the first click. */
+  function insert(title: string, rawText: string) {
+    if (!extension) return;
+    const smart = parseSmart(filled(rawText));
+    if (!smart.prompts.length) insertMarkup(title, smart.render());
+  }
+
+  const clickHint = extension ? "Klikk for å kopiere, dobbeltklikk for å sette inn" : "Klikk for å kopiere";
 
   function askConfirm(id: string): boolean {
     if (confirm === id) {
@@ -271,7 +304,7 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
     const fav = favorites.has(p.id);
     const siblings = (index.phrases.get(p.category_id) ?? []).map((x) => x.id);
     return (
-      <div key={p.id} className="fk-ph" onClick={() => copy(p.title, p.body)} onDoubleClick={() => insert(p.body)} title={clickHint}>
+      <div key={p.id} className="fk-ph" onClick={() => pick(p.title, p.body)} onDoubleClick={() => insert(p.title, p.body)} title={clickHint}>
         {showPath && <div className="fk-ph-p">{categoryPath(index, p.category_id).join(" › ")}</div>}
         <div className="fk-ph-t">
           <span>{p.title}{p.shortcut && <code className="fk-code">.{p.shortcut}</code>}</span>
@@ -310,14 +343,14 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
             )}
           </span>
         </div>
-        <div className="fk-ph-x">{p.body}</div>
+        <div className="fk-ph-x">{plainText(p.body)}</div>
       </div>
     );
   }
 
   function mineItem(p: UserPhrase, showLabel: boolean) {
     return (
-      <div key={p.id} className="fk-ph" onClick={() => copy(p.title, p.body)} onDoubleClick={() => insert(p.body)} title={clickHint}>
+      <div key={p.id} className="fk-ph" onClick={() => pick(p.title, p.body)} onDoubleClick={() => insert(p.title, p.body)} title={clickHint}>
         {showLabel && <div className="fk-ph-p">Mine fraser</div>}
         {sourceChanged(p, index) && <div className="fk-ph-p">Originalen i fellespakken er endret etter at du laget kopien</div>}
         <div className="fk-ph-t">
@@ -335,7 +368,7 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
             </button>
           </span>
         </div>
-        <div className="fk-ph-x">{p.body}</div>
+        <div className="fk-ph-x">{plainText(p.body)}</div>
       </div>
     );
   }
@@ -382,6 +415,23 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
 
   // ---------- layout ----------
   function body() {
+    if (form?.kind === "fill")
+      return (
+        <FillForm
+          title={form.title}
+          body={form.body}
+          canInsert={Boolean(extension)}
+          onClose={() => setForm(null)}
+          onCopy={(m) => {
+            setForm(null);
+            copyMarkup(form.title, m);
+          }}
+          onInsert={(m) => {
+            setForm(null);
+            insertMarkup(form.title, m);
+          }}
+        />
+      );
     if (form)
       return (
         <FormView
@@ -468,7 +518,8 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
 
   function crumbs() {
     if (form) {
-      const titles: Record<Form["kind"], string> = {
+      const titles: Record<(Form | Fill)["kind"], string> = {
+        fill: "Fyll ut",
         suggest: form.kind === "suggest" && form.phraseId ? "Foreslå endring" : "Foreslå ny frase",
         phrase: form.kind === "phrase" && form.id ? "Rediger frase" : "Ny frase",
         category: form.kind === "category" && form.id ? "Endre kategori" : "Ny kategori",
@@ -547,7 +598,7 @@ export default function FrasePanel({ store, mode, collapsed, onCollapse, onExpan
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               const first = mineResults[0] ?? results[0];
-              if (first) copy(first.title, first.body);
+              if (first) pick(first.title, first.body);
             }
             if (e.key === "Escape") {
               if (q) setQ("");
@@ -717,7 +768,7 @@ function FormView({
         </>
       )}
       <label htmlFor="fk-text">Tekst</label>
-      <textarea id="fk-text" value={text} onChange={(e) => setText(e.target.value)} rows={7} maxLength={8000} autoFocus={Boolean(phrase || mine)} />
+      <TextEditor id="fk-text" value={text} onChange={setText} autoFocus={Boolean(phrase || mine)} />
       {form.kind === "phrase" && (
         <>
           <label htmlFor="fk-cat">Kategori</label>

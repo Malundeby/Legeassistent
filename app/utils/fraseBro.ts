@@ -27,9 +27,9 @@ function listen(handler: (data: Record<string, unknown>) => void) {
   return () => window.removeEventListener("message", onMessage);
 }
 
-/** Calls back when the extension says it is present. */
-export function detectExtension(onFound: () => void): () => void {
-  const stop = listen((d) => d.type === "her" && onFound());
+/** Calls back when the extension says it is present. smart: it understands formatting (1.1 and later). */
+export function detectExtension(onFound: (smart: boolean) => void): () => void {
+  const stop = listen((d) => d.type === "her" && onFound(d.smart === true));
   post({ type: "hallo" });
   return stop;
 }

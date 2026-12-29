@@ -38,6 +38,13 @@ Mappen [extension](extension) er en utvidelse for Chrome og Edge (Manifest V3) s
 - AltGr + mellomrom (reserve: Ctrl+Shift+mellomrom) åpner hurtigsøk i navn og hurtigkode, eller i hele teksten.
 - Dobbeltklikk i frasekatalogen setter inn der markøren sist sto i en annen fane.
 
+Smarttekst og formatering tolkes av [extension/smart.js](extension/smart.js), som nettsiden og utvidelsen deler:
+
+- `{dato}`, `{dato+14}`, `{dato+3m}`, `{dato lang}`, `{ukedag}`, `{uke+2}`, `{klokkeslett}` fylles ut automatisk.
+- `{felt: antall dager}`, `{valg: høyre | venstre}`, `{valg side: høyre | venstre}` og `{valgfri: setning}` spør brukeren. Ingenting er forhåndsvalgt, og det som ikke fylles ut, merkes med [ ].
+- `{markør}` bestemmer hvor markøren havner.
+- `**fet**`, `//kursiv//`, `__understreket__`, `# Overskrift`, `- punkt` og `1. punkt`. Vanlige tekstfelt får teksten uten merkene.
+
 Frasene hentes fra [/api/fraser/pakke](app/api/fraser/pakke/route.ts) med innloggingen fra legeassistent.no, og lagres lokalt i nettleseren. Det brukeren skriver, lagres eller sendes aldri. Kjør [sql/0022_frase_hurtigkoder.sql](sql/0022_frase_hurtigkoder.sql) for feltene. Prøv lokalt: `chrome://extensions` → Utviklermodus → Last inn upakket → velg `extension`. Øk `version` i manifest.json ved hver ny utgave.
 
 ## Innlogging (valgfri)

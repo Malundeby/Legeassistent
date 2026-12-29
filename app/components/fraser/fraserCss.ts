@@ -77,7 +77,21 @@ export const FRASER_CSS = `
 .fk-form label{font-size:12px;color:var(--fk-muted);font-weight:600;margin-top:4px}
 .fk-form input,.fk-form textarea,.fk-form select{width:100%;border:1px solid var(--fk-bd);border-radius:8px;padding:7px 9px;background:#fff;outline:none}
 .fk-form input:focus,.fk-form textarea:focus,.fk-form select:focus{border-color:var(--fk-acc)}
-.fk-form textarea{resize:vertical}
+.fk-form textarea{resize:vertical;flex:none}
+.fk-form b{color:var(--fk-head);font-size:14.5px}
+.fk-tools{display:flex;flex-wrap:wrap;gap:4px}
+.fk-tools button,.fk-form .fk-tools select{width:auto;height:28px;min-width:30px;padding:0 9px;border:1px solid var(--fk-bd);border-radius:7px;background:var(--fk-bg);font-size:12.5px;cursor:pointer}
+.fk-tools button:hover{background:var(--fk-bg2)}
+.fk-tools b{font-size:inherit}
+.fk-label{font-size:12px;color:var(--fk-muted);font-weight:600;margin-top:4px}
+.fk-preview{flex:none;border:1px dashed var(--fk-bd);border-radius:8px;padding:8px 10px;background:var(--fk-bg2);overflow-wrap:anywhere}
+.fk-preview p,.fk-preview ul,.fk-preview ol,.fk-preview h3{margin:0 0 6px;color:inherit;font-size:inherit}
+.fk-preview h3{font-weight:700;font-size:14.5px}
+.fk-preview ul,.fk-preview ol{padding-left:22px}
+.fk-fill{border:0;margin:0;padding:0;min-width:0}
+.fk-fill legend{padding:0;font-size:12px;color:var(--fk-muted);font-weight:600;margin:4px 0 2px}
+.fk-form label.fk-pick{display:inline-flex;align-items:flex-start;gap:6px;margin:2px 14px 2px 0;font-size:13.5px;font-weight:400;color:var(--fk-fg);cursor:pointer}
+.fk-form .fk-pick input{width:auto;margin:3px 0 0;accent-color:var(--fk-acc)}
 .fk-form .fk-row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
 .fk-form .fk-warn{font-size:12px;background:#fff4e5;border:1px solid #f5c98a;color:#7a4a00;border-radius:8px;padding:6px 9px}
 .fk-form .fk-err{font-size:12px;color:var(--fk-danger)}
